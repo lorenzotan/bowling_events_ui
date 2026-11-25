@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "name": "Cal Bowl",
+    "address": "2500 E Carson St",
+    "city": "Lakewood",
+    "state": "CA",
+    "zip": "90712",
+    "latitude": 33.8303,
+    "longitude": -118.1386
+  },
+  {
+    "id": 3,
+    "name": "Bowlero Fullerton",
+    "address": "1501 S Lemon St",
+    "city": "Fullerton",
+    "state": "CA",
+    "zip": "92832",
+    "latitude": 33.8572,
+    "longitude": -117.9234
+  },
+  {
+    "id": 4,
+    "name": "Quiet Lanes",
+    "address": "1 Main St",
+    "city": "Long Beach",
+    "state": "CA",
+    "zip": "90802",
+    "latitude": 33.77,
+    "longitude": -118.19
+  }
+]

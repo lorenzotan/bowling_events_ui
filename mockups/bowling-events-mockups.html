@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Bowling World — Mobile UI Concepts</title>
+<style>
+  :root{
+    --page-bg:#F5F3EE;
+    --page-panel:#FFFFFF;
+    --page-ink:#201F1C;
+    --page-muted:#6E6A62;
+    --page-line:#E4E0D6;
+    --page-accent:#33465C;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --page-bg:#131418;
+      --page-panel:#1B1D22;
+      --page-ink:#ECEAE4;
+      --page-muted:#9A968C;
+      --page-line:#2B2E35;
+      --page-accent:#8FB2D6;
+    }
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--page-bg);
+    color:var(--page-ink);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+
+  .page{ max-width:1400px; margin:0 auto; padding:48px 24px 80px; }
+
+  .intro{ max-width:640px; margin:0 auto 44px; text-align:center; }
+  .eyebrow{
+    text-transform:uppercase; letter-spacing:.14em; font-size:12px; font-weight:700;
+    color:var(--page-accent); margin:0 0 10px;
+  }
+  .intro h1{
+    font-size:clamp(24px,4vw,32px); line-height:1.2; margin:0 0 12px; text-wrap:balance;
+    letter-spacing:-0.01em;
+  }
+  .intro p{ color:var(--page-muted); font-size:15px; line-height:1.6; margin:0; }
+
+  .gallery{
+    display:flex;
+    gap:36px;
+    overflow-x:auto;
+    scroll-snap-type:x proximity;
+    padding:8px 4px 24px;
+    scrollbar-width:thin;
+  }
+  .concept{
+    flex:0 0 auto;
+    width:344px;
+    scroll-snap-align:start;
+  }
+  .concept-wide{ width:396px; }
+  .concept-label{ display:flex; gap:14px; align-items:flex-start; margin-bottom:18px; padding:0 4px; }
+  .concept-num{
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    font-size:13px; font-weight:600; color:var(--page-muted);
+    border:1px solid var(--page-line); border-radius:20px; padding:3px 9px; margin-top:2px; flex:0 0 auto;
+  }
+  .concept-label h2{ font-size:16px; margin:0 0 4px; letter-spacing:-0.01em; }
+  .concept-label p{ font-size:13px; line-height:1.5; color:var(--page-muted); margin:0; }
+
+  /* ---------- phone chrome (shared) ---------- */
+  .phone{
+    width:320px; margin:0 auto;
+    background:linear-gradient(155deg,#2c2c2e,#0d0d0e);
+    border-radius:46px;
+    padding:10px;
+    box-shadow:0 30px 60px -24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06);
+    position:relative;
+  }
+  .screen{
+    width:100%; height:668px;
+    border-radius:36px;
+    overflow:hidden;
+    position:relative;
+    display:flex; flex-direction:column;
+  }
+  .notch{
+    position:absolute; top:20px; left:50%; transform:translateX(-50%);
+    width:84px; height:20px; background:#000; border-radius:12px; z-index:5;
+  }
+  .statusbar{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 24px 2px; font-size:13px; font-weight:600; flex:0 0 auto;
+  }
+  .statusbar .bat{ width:20px; height:10px; border:1.3px solid currentColor; border-radius:2.5px; position:relative; opacity:.9; display:inline-block; vertical-align:middle;}
+  .statusbar .bat::after{ content:""; position:absolute; right:-3px; top:2.5px; width:1.5px; height:5px; background:currentColor; border-radius:1px;}
+  .statusbar .bat i{ position:absolute; top:1px; left:1px; bottom:1px; width:70%; background:currentColor; border-radius:1px;}
+  .statusbar .right{ display:flex; align-items:center; gap:5px; }
+
+  .scroll-area{ flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .scroll-area::-webkit-scrollbar{ width:0; }
+
+  .empty-state{ text-align:center; padding:48px 24px; font-size:13px; }
+
+  /* ---------- filter overlay (shared structure) ---------- */
+  .icon-btn{
+    width:36px; height:36px; border-radius:10px; flex:0 0 auto; position:relative;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; transition:all .15s ease;
+  }
+  .icon-btn svg{ width:18px; height:18px; display:block; }
+  .badge-count{
+    position:absolute; top:-5px; right:-5px; min-width:16px; height:16px; border-radius:8px;
+    font-size:9px; font-weight:800; line-height:1; padding:0 4px;
+    display:none; align-items:center; justify-content:center;
+  }
+  .badge-count.is-visible{ display:flex; }
+
+  .filter-body{ position:relative; flex:1 1 auto; overflow:hidden; }
+  .filter-body > .scroll-area{ height:100%; }
+  .filter-overlay{
+    position:absolute; inset:0; z-index:20; opacity:0; pointer-events:none;
+    transition:opacity .18s ease;
+  }
+  .filter-overlay.is-open{ opacity:1; pointer-events:auto; }
+  .filter-backdrop{ position:absolute; inset:0; }
+  .filter-panel{
+    position:absolute; top:0; left:0; right:0; max-height:100%; overflow-y:auto;
+    transform:translateY(-14px); transition:transform .2s ease;
+  }
+  .filter-overlay.is-open .filter-panel{ transform:translateY(0); }
+  .filter-panel-head{ display:flex; align-items:center; justify-content:space-between; }
+  .filter-close{
+    width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; -webkit-tap-highlight-color:transparent; flex:0 0 auto; font-size:13px; line-height:1;
+  }
+
+  /* ---------- calendar (shared structure; colors via --cal-* custom props per panel) ---------- */
+  .cal-nav{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .cal-nav-btn{
+    width:26px; height:26px; border-radius:7px; border:none; background:transparent; cursor:pointer;
+    font-size:15px; display:flex; align-items:center; justify-content:center; color:var(--cal-muted);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .cal-month-label{ font-size:12px; font-weight:700; letter-spacing:.03em; }
+  .cal-weekdays{
+    display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:9px;
+    letter-spacing:.05em; text-transform:uppercase; color:var(--cal-muted); margin-bottom:3px;
+  }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-day{
+    aspect-ratio:1; border:none; background:transparent; cursor:pointer; font-size:11.5px;
+    font-variant-numeric:tabular-nums; border-radius:7px; display:flex; align-items:center; justify-content:center;
+    position:relative; color:inherit; -webkit-tap-highlight-color:transparent;
+  }
+  .cal-day.is-outside{ opacity:.3; }
+  .cal-day.is-today::after{
+    content:""; position:absolute; bottom:2px; left:50%; transform:translateX(-50%);
+    width:3px; height:3px; border-radius:50%; background:var(--cal-today-dot);
+  }
+  .cal-day.is-in-range{ background:var(--cal-range-bg); border-radius:7px; }
+  .cal-day.is-range-start, .cal-day.is-range-end{
+    background:var(--cal-accent); color:var(--cal-accent-ink); border-radius:50%; font-weight:700;
+  }
+  .cal-day.is-range-start.is-today::after, .cal-day.is-range-end.is-today::after{ background:var(--cal-accent-ink); }
+  .cal-footer{ display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:11px; }
+  .cal-range-label{ color:var(--cal-muted); }
+  .cal-clear-btn{
+    border:none; background:transparent; cursor:pointer; font-size:11px; font-weight:700;
+    text-decoration:underline; padding:0; color:var(--cal-accent); -webkit-tap-highlight-color:transparent;
+  }
+  .cal-clear-btn[disabled]{ opacity:.35; cursor:default; text-decoration:none; }
+
+  /* ---------- multi-select location dropdown (shared structure) ---------- */
+  .loc-dropdown{ position:relative; }
+  .loc-select-btn{
+    width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .loc-select-caret{ font-size:10px; transition:transform .15s ease; flex:0 0 auto; }
+  .loc-select-btn.is-open .loc-select-caret{ transform:rotate(180deg); }
+  .loc-menu{
+    position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:6;
+    opacity:0; pointer-events:none; transform:translateY(-6px);
+    transition:opacity .15s ease, transform .15s ease;
+    max-height:200px; overflow-y:auto;
+  }
+  .loc-menu.is-open{ opacity:1; pointer-events:auto; transform:translateY(0); }
+  .loc-option{ display:flex; align-items:center; gap:9px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .loc-check{ width:14px; height:14px; border-radius:4px; flex:0 0 auto; position:relative; }
+  .loc-option.is-selected .loc-check::after{
+    content:"✓"; position:absolute; inset:-3px 0 0 0; text-align:center; font-size:10.5px; font-weight:700;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .icon-btn, .filter-overlay, .filter-panel, .loc-menu, .loc-select-caret{ transition:none; }
+  }
+
+  /* =========================================================
+     01 — OVERHEAD SCOREBOARD
+     ========================================================= */
+  .sb-screen{
+    background:#0A0D12; color:#E7EDF3;
+    font-family:"Helvetica Neue", Arial, sans-serif;
+  }
+  .sb-screen .statusbar{ color:#E7EDF3; }
+  .sb-header{
+    padding:6px 16px 14px 20px; flex:0 0 auto; display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    transition:padding .2s ease;
+  }
+  .sb-header.is-condensed{ padding-top:4px; padding-bottom:8px; }
+  .sb-title{
+    font-weight:800; font-size:19px; letter-spacing:.03em; text-transform:uppercase; margin:0;
+    transition:font-size .2s ease;
+  }
+  .sb-header.is-condensed .sb-title{ font-size:15px; }
+  .sb-live{
+    display:flex; align-items:center; gap:6px; margin-top:5px; overflow:hidden; max-height:18px; opacity:1;
+    transition:opacity .18s ease, max-height .2s ease, margin-top .2s ease;
+  }
+  .sb-header.is-condensed .sb-live{ opacity:0; max-height:0; margin-top:0; }
+  .sb-live-dot{ width:6px; height:6px; border-radius:50%; background:#3FE0A5; box-shadow:0 0 8px #3FE0A5; flex:0 0 auto; }
+  .sb-live-text{ font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:10.5px; letter-spacing:.12em; color:#7C8798; text-transform:uppercase; }
+
+  .sb-icon-btn{ background:#12161D; border:1px solid #242C38; color:#7C8798; margin-top:1px; }
+  .sb-icon-btn.is-open{ border-color:#3FE0A5; color:#3FE0A5; box-shadow:0 0 14px rgba(63,224,165,.22) inset; }
+  .sb-badge-count{ background:#FF7A50; color:#0A0D12; font-family:ui-monospace, monospace; }
+
+  .filter-body.sb-body{ background:#0A0D12; }
+  .sb-backdrop{ background:rgba(4,6,9,.62); }
+  .sb-panel{
+    background:#12161D; border-bottom:1px solid #2A3340;
+    box-shadow:0 20px 40px -20px rgba(0,0,0,.6);
+    --cal-accent:#3FE0A5; --cal-accent-ink:#0A0D12; --cal-range-bg:rgba(63,224,165,.16);
+    --cal-today-dot:#FF7A50; --cal-muted:#54606F;
+  }
+  .sb-loc-btn{
+    font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:11.5px; font-weight:700; letter-spacing:.04em;
+    background:#12161D; color:#E7EDF3; border:1px solid #242C38; border-radius:7px; padding:9px 12px;
+  }
+  .sb-loc-btn.is-open{ border-color:#3FE0A5; }
+  .sb-loc-btn .loc-select-caret{ color:#54606F; }
+  .sb-loc-menu{
+    background:#1A2029; border:1px solid #2A3340; border-radius:8px; padding:6px;
+    box-shadow:0 16px 32px -14px rgba(0,0,0,.6);
+  }
+  .sb-loc-menu .loc-option{ padding:7px 6px; font-size:12px; color:#B7C0CC; border-radius:5px; }
+  .sb-loc-menu .loc-option.is-selected{ color:#E7EDF3; }
+  .sb-loc-menu .loc-check{ border:1.4px solid #3A4552; }
+  .sb-loc-menu .loc-option.is-selected .loc-check{ background:#3FE0A5; border-color:#3FE0A5; }
+  .sb-loc-menu .loc-option.is-selected .loc-check::after{ color:#0A0D12; }
+  .sb-panel-head{ padding:14px 20px 0; }
+  .sb-panel-title{
+    font-family:ui-monospace, monospace; font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:#7C8798;
+  }
+  .sb-close{ background:#1A2029; color:#7C8798; }
+  .sb-panel-actions{ display:flex; gap:8px; margin:14px 20px 18px; }
+  .sb-clear-btn{
+    flex:1; padding:11px;
+    font-family:ui-monospace, monospace; font-weight:700; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase;
+    background:transparent; color:#7C8798; border:1px solid #242C38; border-radius:8px; cursor:pointer;
+  }
+  .sb-done-btn{
+    flex:1; padding:11px;
+    font-family:ui-monospace, monospace; font-weight:700; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase;
+    background:rgba(63,224,165,.14); color:#3FE0A5; border:1px solid #3FE0A5; border-radius:8px; cursor:pointer;
+  }
+
+  .sb-filters{ padding:2px 20px 4px; }
+  .sb-row-label{ font-family:ui-monospace, monospace; font-size:9.5px; letter-spacing:.16em; color:#54606F; text-transform:uppercase; margin:10px 0 7px; }
+  .sb-row-label:first-child{ margin-top:0; }
+  .sb-chip-row{ display:flex; gap:7px; overflow-x:auto; padding-bottom:2px; }
+  .sb-chip-row::-webkit-scrollbar{ display:none; }
+  .sb-btn{
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+    font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    background:#12161D; color:#7C8798; border:1px solid #242C38; border-radius:7px;
+    padding:7px 12px; white-space:nowrap; cursor:pointer; flex:0 0 auto;
+    transition:all .15s ease;
+  }
+  .sb-btn:hover{ border-color:#3FE0A5; }
+  .sb-btn.is-active{
+    background:rgba(63,224,165,.14); color:#3FE0A5; border-color:#3FE0A5;
+    box-shadow:0 0 0 1px rgba(63,224,165,.25), 0 0 14px rgba(63,224,165,.18) inset;
+  }
+  .sb-type-row{ display:flex; gap:8px; margin-top:10px; }
+  .sb-type-btn{
+    flex:1; font-family:"Helvetica Neue", Arial, sans-serif; font-weight:800; font-size:12px;
+    letter-spacing:.08em; text-transform:uppercase; padding:11px 8px; border-radius:8px;
+    background:#12161D; border:1px solid #242C38; color:#54606F; cursor:pointer; transition:all .15s ease;
+  }
+  .sb-type-btn[data-type="league"].is-active{
+    background:rgba(63,224,165,.14); border-color:#3FE0A5; color:#3FE0A5; box-shadow:0 0 14px rgba(63,224,165,.18) inset;
+  }
+  .sb-type-btn[data-type="tournament"].is-active{
+    background:rgba(255,122,80,.14); border-color:#FF7A50; color:#FF7A50; box-shadow:0 0 14px rgba(255,122,80,.18) inset;
+  }
+
+  .sb-list{ padding:14px 16px 24px; display:flex; flex-direction:column; gap:10px; }
+  .sb-card{
+    background:#12161D; border:1px solid #1E2530;
+    border-radius:10px; position:relative; overflow:hidden;
+  }
+  .sb-card-accent{ position:absolute; left:0; top:0; bottom:0; width:3px; z-index:1; }
+  .sb-card[data-type="league"] .sb-card-accent{ background:#3FE0A5; box-shadow:0 0 8px #3FE0A5; }
+  .sb-card[data-type="tournament"] .sb-card-accent{ background:#FF7A50; box-shadow:0 0 8px #FF7A50; }
+  .sb-card-summary{
+    display:flex; align-items:stretch; gap:12px; width:100%; padding:12px 14px;
+    background:none; border:none; margin:0; cursor:pointer; text-align:left; font:inherit; color:inherit;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .sb-card-summary:focus-visible{ outline:2px solid #3FE0A5; outline-offset:-2px; }
+  .sb-card-time{
+    font-family:ui-monospace, "SF Mono", Menlo, monospace; text-align:center; flex:0 0 52px;
+    padding-left:6px; border-right:1px solid #202834; margin-right:2px; padding-right:10px;
+  }
+  .sb-card-day{ font-size:9.5px; letter-spacing:.1em; color:#54606F; }
+  .sb-card-date{ font-size:16px; font-weight:700; color:#E7EDF3; margin:2px 0; font-variant-numeric:tabular-nums; }
+  .sb-card-hour{ font-size:10px; color:#8592A3; }
+  .sb-card-body{ flex:1; min-width:0; }
+  .sb-card-name{ font-size:13.5px; font-weight:700; margin-bottom:4px; line-height:1.3; }
+  .sb-card-loc{ font-size:11.5px; color:#8592A3; }
+  .sb-card-badge{
+    align-self:flex-start; font-family:ui-monospace, monospace; font-size:9px; font-weight:700;
+    letter-spacing:.08em; padding:4px 7px; border-radius:5px; white-space:nowrap; margin-top:1px;
+  }
+  .sb-badge-league{ background:rgba(63,224,165,.14); color:#3FE0A5; }
+  .sb-badge-tournament{ background:rgba(255,122,80,.14); color:#FF7A50; }
+  .sb-chevron{
+    width:16px; height:16px; flex:0 0 auto; align-self:center; color:#54606F; transition:transform .2s ease;
+  }
+  .sb-card.is-expanded .sb-chevron{ transform:rotate(180deg); color:#3FE0A5; }
+  .sb-card-details{
+    max-height:0; overflow:hidden; padding:0 14px; transition:max-height .25s ease, padding .2s ease;
+  }
+  .sb-card.is-expanded .sb-card-details{
+    max-height:300px; padding:2px 14px 14px; border-top:1px solid #1E2530;
+  }
+  .sb-detail-row{
+    display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:7px 0;
+    font-family:ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .sb-detail-row + .sb-detail-row{ border-top:1px solid #1A2029; }
+  .sb-detail-label{ font-size:9.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#54606F; flex:0 0 auto; }
+  .sb-detail-value{ font-size:12px; font-weight:600; color:#E7EDF3; text-align:right; }
+  .sb-register-btn{
+    display:block; text-align:center; margin-top:10px; padding:11px; text-decoration:none;
+    background:rgba(63,224,165,.14); color:#3FE0A5; border:1px solid #3FE0A5; border-radius:8px;
+    font-family:ui-monospace, monospace; font-weight:700; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+  }
+  .sb-register-btn:hover, .sb-register-btn:focus-visible{ background:rgba(63,224,165,.24); }
+  .sb-screen .empty-state{ color:#54606F; font-family:ui-monospace, monospace; letter-spacing:.05em; }
+
+  /* =========================================================
+     02 — LEAGUE SCORE SHEET
+     ========================================================= */
+  .ss-screen{
+    background:#F1EAD9; color:#2A2318;
+    font-family:-apple-system, system-ui, sans-serif;
+    background-image:
+      linear-gradient(#00000006 1px, transparent 1px);
+    background-size:100% 34px;
+  }
+  .ss-screen .statusbar{ color:#2A2318; }
+  .ss-header{ padding:4px 18px 12px 22px; flex:0 0 auto; border-bottom:2px solid #2A2318; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .ss-title{ font-family:Georgia, "Times New Roman", serif; font-size:20px; font-weight:700; margin:0; letter-spacing:-0.01em; }
+  .ss-subtitle{ font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#8B8067; margin-top:4px; }
+
+  .ss-icon-btn{ background:#FAF6EC; border:1.5px solid #2A2318; border-radius:50%; color:#2A2318; margin-top:1px; }
+  .ss-icon-btn.is-open{ background:#2A2318; color:#FAF6EC; }
+  .ss-badge-count{ background:#A13D2E; color:#FAF6EC; font-family:Georgia, serif; }
+
+  .filter-body.ss-body{ background:#F1EAD9; }
+  .ss-backdrop{ background:rgba(42,35,24,.4); }
+  .ss-panel{
+    background:#FAF6EC; border-bottom:2px solid #2A2318;
+    box-shadow:0 20px 40px -22px rgba(42,35,24,.5);
+    --cal-accent:#2A2318; --cal-accent-ink:#FAF6EC; --cal-range-bg:rgba(161,61,46,.14);
+    --cal-today-dot:#A13D2E; --cal-muted:#8B8067;
+  }
+  .ss-fold-cal{ padding:2px 22px 14px; }
+  .ss-panel-head{ padding:14px 22px 4px; border-bottom:1px solid #DED2B4; }
+  .ss-panel-title{ font-family:Georgia, serif; font-size:15px; font-weight:700; font-style:italic; }
+  .ss-close{ background:transparent; color:#2A2318; border:1.4px solid #2A2318; border-radius:50%; margin-bottom:8px; }
+  .ss-panel-actions{ display:flex; gap:8px; margin:14px 22px 18px; }
+  .ss-clear-btn{
+    flex:1; padding:11px;
+    font-family:ui-monospace, monospace; font-weight:700; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+    background:transparent; color:#2A2318; border:1.5px solid #2A2318; border-radius:4px; cursor:pointer;
+  }
+  .ss-done-btn{
+    flex:1; padding:11px;
+    font-family:ui-monospace, monospace; font-weight:700; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+    background:#2A2318; color:#FAF6EC; border:none; border-radius:4px; cursor:pointer;
+  }
+
+  .ss-filters{ flex:0 0 auto; background:#FAF6EC; }
+  .ss-fold{ border-bottom:1px solid #DED2B4; }
+  .ss-fold:last-child{ border-bottom:1px solid #CBBFA0; }
+  .ss-fold-head{
+    display:flex; justify-content:space-between; align-items:center; padding:11px 22px;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .ss-fold-label{ font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#6B6148; font-weight:700; }
+  .ss-fold-value{ font-family:Georgia, serif; font-size:12.5px; color:#2A2318; display:flex; align-items:center; gap:8px; }
+  .ss-fold-arrow{ font-size:10px; color:#A9855E; transition:transform .15s ease; }
+  .ss-fold.is-open .ss-fold-arrow{ transform:rotate(90deg); }
+  .ss-fold-body{ display:none; padding:0 22px 12px; }
+  .ss-fold.is-open .ss-fold-body{ display:block; }
+  .ss-option{
+    display:flex; align-items:center; gap:9px; padding:6px 0; font-size:13px; cursor:pointer;
+  }
+  .ss-radio, .ss-check{
+    width:14px; height:14px; border:1.4px solid #2A2318; flex:0 0 auto; position:relative;
+  }
+  .ss-radio{ border-radius:50%; }
+  .ss-check{ border-radius:2px; }
+  .ss-option.is-selected .ss-radio::after{
+    content:""; position:absolute; inset:2.5px; border-radius:50%; background:#A13D2E;
+  }
+  .ss-option.is-selected .ss-check::after{
+    content:"✓"; position:absolute; inset:-3px 0 0 0; text-align:center; font-size:11px; color:#2F5D50; font-weight:700;
+  }
+
+  .ss-list{ padding:4px 0 20px; }
+  .ss-row{ display:flex; align-items:center; gap:12px; padding:12px 22px; border-bottom:1px solid #DED2B4; }
+  .ss-date{
+    font-family:Georgia, serif; font-variant-numeric:tabular-nums; font-size:15px; font-weight:700;
+    flex:0 0 40px; text-align:center; color:#2A2318;
+  }
+  .ss-date-sep{ color:#A9855E; }
+  .ss-info{ flex:1; min-width:0; }
+  .ss-name{ font-size:13.5px; font-weight:600; margin-bottom:3px; }
+  .ss-meta{ font-size:11.5px; color:#8B8067; }
+  .ss-stamp{
+    font-family:Georgia, serif; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    border:1.5px solid; border-radius:3px; padding:3px 6px; transform:rotate(-6deg); white-space:nowrap; opacity:.9;
+  }
+  .ss-stamp-league{ color:#2F5D50; border-color:#2F5D50; }
+  .ss-stamp-tournament{ color:#A13D2E; border-color:#A13D2E; }
+  .ss-screen .empty-state{ color:#8B8067; font-family:Georgia, serif; font-style:italic; }
+
+  /* =========================================================
+     03 — PIN TICKET
+     ========================================================= */
+  /* Enlarged type scale + higher-contrast ink/orange for readability (elderly-friendly). */
+  .phone-lg{ width:372px; }
+  .phone-lg .screen{ height:736px; }
+
+  .pt-screen{ background:#FFF3DE; color:#241C12; font-family:-apple-system, system-ui, sans-serif; line-height:1.4; }
+  .pt-screen .statusbar{ color:#241C12; }
+  .pt-header{
+    padding:4px 18px 14px 22px; flex:0 0 auto; display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+    transition:padding .2s ease;
+  }
+  .pt-header.is-condensed{ padding-top:2px; padding-bottom:8px; }
+  .pt-title{
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:26px; letter-spacing:.01em; margin:0; color:#241C12;
+    transition:font-size .2s ease;
+  }
+  .pt-header.is-condensed .pt-title{ font-size:19px; }
+  .pt-tagline{
+    font-size:15px; color:#5A4B36; margin-top:4px; font-weight:600; overflow:hidden;
+    max-height:24px; opacity:1; transition:opacity .18s ease, max-height .2s ease, margin-top .2s ease;
+  }
+  .pt-header.is-condensed .pt-tagline{ opacity:0; max-height:0; margin-top:0; }
+
+  .pt-filter-btn{
+    width:46px; height:46px; border-radius:50%; flex:0 0 auto; margin-top:2px; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    background:#FFFFFF; border:1.5px solid #241C12; color:#241C12;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .pt-filter-btn svg{ width:22px; height:22px; display:block; }
+  .pt-filter-btn.is-open{ background:#241C12; color:#FFF3DE; }
+  .pt-badge-count{ background:#B23A1D; color:#fff; font-family:Futura, "Century Gothic", sans-serif; min-width:20px; height:20px; font-size:12px; }
+
+  .filter-body.pt-body{ background:#FFF3DE; }
+  .pt-backdrop{ background:rgba(36,28,18,.42); }
+  .pt-panel{
+    background:#FFFFFF; border-bottom:2px dashed #E9D9B8;
+    box-shadow:0 20px 40px -22px rgba(36,28,18,.45);
+    --cal-accent:#241C12; --cal-accent-ink:#FFF3DE; --cal-range-bg:rgba(178,58,29,.14);
+    --cal-today-dot:#B23A1D; --cal-muted:#5A4B36;
+  }
+  .pt-panel .cal-month-label{ font-size:16px; }
+  .pt-panel .cal-weekdays{ font-size:12px; }
+  .pt-panel .cal-day{ font-size:15px; }
+  .pt-panel .cal-grid{ gap:3px; }
+  .pt-panel .cal-nav-btn{ width:34px; height:34px; font-size:19px; }
+  .pt-panel .cal-range-label, .pt-panel .cal-clear-btn{ font-size:14px; }
+  .pt-loc-btn{
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-size:17px; font-weight:700; letter-spacing:.01em; text-transform:none;
+    background:#FFFFFF; color:#241C12; border:1.5px solid #241C12; border-radius:10px; padding:14px 16px;
+  }
+  .pt-loc-btn.is-open{ border-color:#241C12; }
+  .pt-loc-btn .loc-select-caret{ color:#5A4B36; font-size:15px; }
+  .pt-loc-menu{
+    background:#FFFFFF; border:1.5px solid #E9D9B8; border-radius:10px; padding:6px;
+    box-shadow:0 16px 32px -14px rgba(36,28,18,.3); max-height:280px;
+  }
+  .pt-loc-menu .loc-option{ padding:14px 10px; font-size:17px; color:#5A4B36; border-radius:6px; }
+  .pt-loc-menu .loc-option.is-selected{ color:#241C12; font-weight:700; }
+  .pt-loc-menu .loc-check{ width:22px; height:22px; border:1.5px solid #C9B48A; border-radius:5px; }
+  .pt-loc-menu .loc-option.is-selected .loc-check{ background:#241C12; border-color:#241C12; }
+  .pt-loc-menu .loc-option.is-selected .loc-check::after{ color:#FFF3DE; font-size:15px; inset:-2px 0 0 0; }
+  .pt-panel-head{ padding:16px 22px 4px; }
+  .pt-panel-title{
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:18px; letter-spacing:.03em; text-transform:uppercase; color:#241C12;
+  }
+  .pt-close{ background:#FFF3DE; color:#241C12; width:40px; height:40px; font-size:18px; }
+  .pt-panel-actions{ display:flex; gap:10px; margin:16px 22px 20px; }
+  .pt-clear-btn{
+    flex:1; padding:16px;
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:15px; letter-spacing:.03em; text-transform:uppercase;
+    background:#FFFFFF; color:#241C12; border:1.5px solid #241C12; border-radius:8px; cursor:pointer;
+  }
+  .pt-done-btn{
+    flex:1; padding:16px;
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:15px; letter-spacing:.03em; text-transform:uppercase;
+    background:#241C12; color:#FFF3DE; border:none; border-radius:8px; cursor:pointer;
+  }
+
+  .pt-filters{ flex:0 0 auto; padding:2px 22px 16px; }
+  .pt-row-label{
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-size:14px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#5A4B36;
+    margin:18px 0 10px;
+  }
+  .pt-row-label:first-child{ margin-top:0; }
+  .pt-type-row{ display:flex; gap:0; margin-top:6px; }
+  .pt-type-btn{
+    flex:1; position:relative; font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:16px; letter-spacing:.01em; text-transform:uppercase;
+    padding:16px 8px; cursor:pointer; background:#FFFFFF; border:1.5px solid #241C12; color:#5A4B36;
+    transition:all .15s ease;
+  }
+  .pt-type-btn:first-child{ border-radius:8px 0 0 8px; border-right:none; }
+  .pt-type-btn:last-child{ border-radius:0 8px 8px 0; }
+  .pt-type-btn::after{
+    content:""; position:absolute; top:0; bottom:0; right:-1px; width:0;
+    border-right:1.5px dashed rgba(0,0,0,.15);
+  }
+  .pt-type-btn[data-type="league"].is-active{ background:#1F6E8C; border-color:#1F6E8C; color:#fff; }
+  .pt-type-btn[data-type="tournament"].is-active{ background:#B23A1D; border-color:#B23A1D; color:#fff; }
+
+  .pt-list{ padding:14px 18px 24px; display:flex; flex-direction:column; gap:14px; }
+  .pt-ticket{
+    background:#FFFFFF; border:1.5px solid #241C12; border-radius:10px; overflow:hidden;
+    box-shadow:3px 3px 0 rgba(36,28,18,.12);
+  }
+  .pt-ticket-summary{
+    display:flex; align-items:stretch; width:100%; background:none; border:none; margin:0; padding:0;
+    cursor:pointer; text-align:left; font:inherit; color:inherit; -webkit-tap-highlight-color:transparent;
+  }
+  .pt-ticket-summary:focus-visible{ outline:2px solid #1F6E8C; outline-offset:-2px; }
+  .pt-stub{
+    flex:0 0 78px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:10px 4px; background:#FFF9EC; position:relative;
+  }
+  .pt-stub-month{ font-family:Futura, "Century Gothic", sans-serif; font-size:13px; font-weight:800; letter-spacing:.06em; color:#5A4B36; }
+  .pt-stub-day{ font-family:Futura, "Century Gothic", sans-serif; font-size:28px; font-weight:800; line-height:1.15; color:#241C12; }
+  .pt-stub-time{ font-size:13px; color:#5A4B36; margin-top:2px; font-weight:600; }
+  .pt-perf{
+    flex:0 0 0; border-left:2px dashed #D8C7A0; position:relative;
+  }
+  .pt-perf::before, .pt-perf::after{
+    content:""; position:absolute; left:-7px; width:14px; height:14px; border-radius:50%; background:#FFF3DE;
+  }
+  .pt-perf::before{ top:-7px; }
+  .pt-perf::after{ bottom:-7px; }
+  .pt-main{ flex:1; padding:14px 16px; min-width:0; }
+  .pt-flag{
+    display:inline-block; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+    color:#fff; padding:5px 9px; border-radius:4px; margin-bottom:8px;
+  }
+  .pt-flag-league{ background:#1F6E8C; }
+  .pt-flag-tournament{ background:#B23A1D; }
+  .pt-name{ font-size:17px; font-weight:700; margin-bottom:5px; line-height:1.35; }
+  .pt-loc{ font-size:14.5px; color:#5A4B36; }
+  .pt-chevron{
+    width:22px; height:22px; flex:0 0 auto; align-self:center; color:#5A4B36; margin:0 14px 0 6px;
+    transition:transform .2s ease;
+  }
+  .pt-ticket.is-expanded .pt-chevron{ transform:rotate(180deg); color:#241C12; }
+  .pt-ticket-details{
+    max-height:0; overflow:hidden; padding:0 16px; transition:max-height .25s ease, padding .2s ease;
+  }
+  .pt-ticket.is-expanded .pt-ticket-details{
+    max-height:340px; padding:4px 16px 16px; border-top:1.5px dashed #E9D9B8;
+  }
+  .pt-detail-row{ display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:8px 0; }
+  .pt-detail-row + .pt-detail-row{ border-top:1px solid #F3E9D2; }
+  .pt-detail-label{
+    font-size:12.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#5A4B36; flex:0 0 auto;
+  }
+  .pt-detail-value{ font-size:15px; font-weight:600; color:#241C12; text-align:right; }
+  .pt-register-btn{
+    display:block; text-align:center; margin-top:12px; padding:14px;
+    background:#1F6E8C; color:#fff; border-radius:8px; text-decoration:none;
+    font-family:Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+    font-weight:800; font-size:15px; letter-spacing:.03em; text-transform:uppercase;
+  }
+  .pt-register-btn:hover, .pt-register-btn:focus-visible{ background:#195873; }
+  .pt-screen .empty-state{ color:#5A4B36; font-family:Futura, "Century Gothic", sans-serif; text-transform:uppercase; letter-spacing:.05em; font-size:16px; }
+
+  @media (prefers-reduced-motion: reduce){
+    .sb-btn, .sb-type-btn, .pt-chip, .pt-type-btn, .ss-fold-arrow, .pt-header, .pt-title, .pt-tagline,
+    .pt-chevron, .pt-ticket-details, .sb-header, .sb-title, .sb-live, .sb-chevron, .sb-card-details{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="intro">
+    <p class="eyebrow">My Bowling World · Mobile UI Concepts</p>
+    <h1>Three directions for the events list</h1>
+    <p>Same underlying data — upcoming leagues and tournaments, filterable by date, location, and type — shown through three different interface languages. Tap the funnel icon to reveal filters; they overlay the list rather than pushing it around.</p>
+  </header>
+
+  <div class="gallery">
+
+    <!-- 01 SCOREBOARD -->
+    <section class="concept">
+      <div class="concept-label">
+        <span class="concept-num">01</span>
+        <div>
+          <h2>Overhead Scoreboard</h2>
+          <p>Digital readout aesthetic — monospace digits, neon lane-guide color, control-panel filter buttons.</p>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen sb-screen" id="sb-root">
+          <div class="statusbar"><span>9:41</span><span class="right"><span class="bat"><i></i></span></span></div>
+          <div class="sb-header">
+            <div>
+              <p class="sb-title">My Bowling World</p>
+              <div class="sb-live"><span class="sb-live-dot"></span><span class="sb-live-text">Live Event Board</span></div>
+            </div>
+            <button class="icon-btn sb-icon-btn" id="sb-filter-toggle" aria-label="Filters" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"></polygon></svg>
+              <span class="badge-count sb-badge-count" id="sb-badge"></span>
+            </button>
+          </div>
+          <div class="filter-body sb-body">
+            <div class="scroll-area"><div class="sb-list" id="sb-list"></div></div>
+            <div class="filter-overlay" id="sb-overlay">
+              <div class="filter-backdrop sb-backdrop" data-sb-close></div>
+              <div class="filter-panel sb-panel">
+                <div class="filter-panel-head sb-panel-head">
+                  <span class="sb-panel-title">Filters</span>
+                  <span class="filter-close sb-close" data-sb-close>✕</span>
+                </div>
+                <div class="sb-filters">
+                  <div class="sb-row-label">Date Range</div>
+                  <div class="cal" id="sb-calendar"></div>
+
+                  <div class="sb-row-label">Lane / Location</div>
+                  <div class="loc-dropdown">
+                    <button type="button" class="sb-loc-btn loc-select-btn" id="sb-loc-toggle">
+                      <span class="loc-select-label" id="sb-loc-label">All Lanes</span>
+                      <span class="loc-select-caret">⌄</span>
+                    </button>
+                    <div class="loc-menu sb-loc-menu" id="sb-loc-menu">
+                      <div class="loc-option is-selected" data-loc-all><span class="loc-check"></span>All Lanes</div>
+                      <div class="loc-option" data-loc-value="Thunderbowl Lanes"><span class="loc-check"></span>Thunderbowl Lanes</div>
+                      <div class="loc-option" data-loc-value="Galaxy Lanes"><span class="loc-check"></span>Galaxy Lanes</div>
+                      <div class="loc-option" data-loc-value="Strike Zone"><span class="loc-check"></span>Strike Zone</div>
+                      <div class="loc-option" data-loc-value="Pinnacle Bowl"><span class="loc-check"></span>Pinnacle Bowl</div>
+                    </div>
+                  </div>
+
+                  <div class="sb-row-label">Type</div>
+                  <div class="sb-type-row" data-group="type">
+                    <button class="sb-type-btn is-active" data-type="league">League</button>
+                    <button class="sb-type-btn is-active" data-type="tournament">Tournament</button>
+                  </div>
+                </div>
+                <div class="sb-panel-actions">
+                  <button type="button" class="sb-clear-btn" id="sb-filter-clear">Clear All</button>
+                  <button type="button" class="sb-done-btn" id="sb-filter-done">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 SCORE SHEET -->
+    <section class="concept">
+      <div class="concept-label">
+        <span class="concept-num">02</span>
+        <div>
+          <h2>League Score Sheet</h2>
+          <p>Paper-ledger aesthetic — serif heading, ruled rows, ink-stamp badges, fold-out accordion filters.</p>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen ss-screen" id="ss-root">
+          <div class="statusbar"><span>9:41</span><span class="right"><span class="bat"><i></i></span></span></div>
+          <div class="ss-header">
+            <div>
+              <p class="ss-title">My Bowling World</p>
+              <p class="ss-subtitle">Fixture Sheet — Upcoming Play</p>
+            </div>
+            <button class="icon-btn ss-icon-btn" id="ss-filter-toggle" aria-label="Filters" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"></polygon></svg>
+              <span class="badge-count ss-badge-count" id="ss-badge"></span>
+            </button>
+          </div>
+          <div class="filter-body ss-body">
+            <div class="scroll-area"><div class="ss-list" id="ss-list"></div></div>
+            <div class="filter-overlay" id="ss-overlay">
+              <div class="filter-backdrop ss-backdrop" data-ss-close></div>
+              <div class="filter-panel ss-panel">
+                <div class="filter-panel-head ss-panel-head">
+                  <span class="ss-panel-title">Filter the Sheet</span>
+                  <span class="filter-close ss-close" data-ss-close>✕</span>
+                </div>
+                <div class="ss-filters">
+                  <div class="ss-fold" data-fold="date">
+                    <div class="ss-fold-head">
+                      <span class="ss-fold-label">Date</span>
+                      <span class="ss-fold-value"><span class="ss-fold-value-text">All dates</span><span class="ss-fold-arrow">›</span></span>
+                    </div>
+                    <div class="ss-fold-body">
+                      <div class="cal ss-fold-cal" id="ss-calendar"></div>
+                    </div>
+                  </div>
+                  <div class="ss-fold" data-fold="location">
+                    <div class="ss-fold-head">
+                      <span class="ss-fold-label">Location</span>
+                      <span class="ss-fold-value"><span class="ss-fold-value-text">All lanes</span><span class="ss-fold-arrow">›</span></span>
+                    </div>
+                    <div class="ss-fold-body">
+                      <div class="ss-option is-selected" data-loc-all><span class="ss-check"></span>All lanes</div>
+                      <div class="ss-option" data-loc-value="Thunderbowl Lanes"><span class="ss-check"></span>Thunderbowl Lanes</div>
+                      <div class="ss-option" data-loc-value="Galaxy Lanes"><span class="ss-check"></span>Galaxy Lanes</div>
+                      <div class="ss-option" data-loc-value="Strike Zone"><span class="ss-check"></span>Strike Zone</div>
+                      <div class="ss-option" data-loc-value="Pinnacle Bowl"><span class="ss-check"></span>Pinnacle Bowl</div>
+                    </div>
+                  </div>
+                  <div class="ss-fold" data-fold="type">
+                    <div class="ss-fold-head">
+                      <span class="ss-fold-label">Type</span>
+                      <span class="ss-fold-value"><span class="ss-fold-value-text">Both</span><span class="ss-fold-arrow">›</span></span>
+                    </div>
+                    <div class="ss-fold-body">
+                      <div class="ss-option is-selected" data-group="type" data-type="league"><span class="ss-check"></span>League</div>
+                      <div class="ss-option is-selected" data-group="type" data-type="tournament"><span class="ss-check"></span>Tournament</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="ss-panel-actions">
+                  <button type="button" class="ss-clear-btn" id="ss-filter-clear">Clear All</button>
+                  <button type="button" class="ss-done-btn" id="ss-filter-done">Apply Filters</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 PIN TICKET (chosen direction — enlarged type & higher contrast for readability) -->
+    <section class="concept concept-wide">
+      <div class="concept-label">
+        <span class="concept-num">03</span>
+        <div>
+          <h2>Pin Ticket ★</h2>
+          <p>Mid-century alley signage, refined for readability — larger type, higher-contrast color, bigger touch targets.</p>
+        </div>
+      </div>
+      <div class="phone phone-lg">
+        <div class="notch"></div>
+        <div class="screen pt-screen" id="pt-root">
+          <div class="statusbar"><span>9:41</span><span class="right"><span class="bat"><i></i></span></span></div>
+          <div class="pt-header">
+            <div>
+              <p class="pt-title">My Bowling World</p>
+              <p class="pt-tagline">Get your lane. Pick your night.</p>
+            </div>
+            <button class="pt-filter-btn" id="pt-filter-toggle" aria-label="Filters" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"></polygon></svg>
+              <span class="badge-count pt-badge-count" id="pt-badge"></span>
+            </button>
+          </div>
+          <div class="filter-body pt-body">
+            <div class="scroll-area"><div class="pt-list" id="pt-list"></div></div>
+            <div class="filter-overlay" id="pt-overlay">
+              <div class="filter-backdrop pt-backdrop" data-pt-close></div>
+              <div class="filter-panel pt-panel">
+                <div class="filter-panel-head pt-panel-head">
+                  <span class="pt-panel-title">Filters</span>
+                  <span class="filter-close pt-close" data-pt-close>✕</span>
+                </div>
+                <div class="pt-filters">
+                  <div class="pt-row-label">Date Range</div>
+                  <div class="cal" id="pt-calendar"></div>
+
+                  <div class="pt-row-label">Location</div>
+                  <div class="loc-dropdown">
+                    <button type="button" class="pt-loc-btn loc-select-btn" id="pt-loc-toggle">
+                      <span class="loc-select-label" id="pt-loc-label">All Lanes</span>
+                      <span class="loc-select-caret">⌄</span>
+                    </button>
+                    <div class="loc-menu pt-loc-menu" id="pt-loc-menu">
+                      <div class="loc-option is-selected" data-loc-all><span class="loc-check"></span>All Lanes</div>
+                      <div class="loc-option" data-loc-value="Thunderbowl Lanes"><span class="loc-check"></span>Thunderbowl Lanes</div>
+                      <div class="loc-option" data-loc-value="Galaxy Lanes"><span class="loc-check"></span>Galaxy Lanes</div>
+                      <div class="loc-option" data-loc-value="Strike Zone"><span class="loc-check"></span>Strike Zone</div>
+                      <div class="loc-option" data-loc-value="Pinnacle Bowl"><span class="loc-check"></span>Pinnacle Bowl</div>
+                    </div>
+                  </div>
+
+                  <div class="pt-row-label">Type</div>
+                  <div class="pt-type-row" data-group="type">
+                    <button class="pt-type-btn is-active" data-type="league">League</button>
+                    <button class="pt-type-btn is-active" data-type="tournament">Tournament</button>
+                  </div>
+                </div>
+                <div class="pt-panel-actions">
+                  <button type="button" class="pt-clear-btn" id="pt-filter-clear">Clear All</button>
+                  <button type="button" class="pt-done-btn" id="pt-filter-done">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  var NOW = new Date('2026-08-01T00:00:00');
+
+  var LOCATIONS = ['Thunderbowl Lanes', 'Galaxy Lanes', 'Strike Zone', 'Pinnacle Bowl'];
+  var LOCATION_ADDRESS = {
+    'Thunderbowl Lanes': '418 Kingpin Ave, Springfield',
+    'Galaxy Lanes': '27 Orbit Way, Rivertown',
+    'Strike Zone': '9 Strike Zone Dr, Millbrook',
+    'Pinnacle Bowl': '600 Summit Blvd, Capital City'
+  };
+
+  var events = [
+    { id:1, date:'2026-08-03T19:00:00', name:'Monday Night Mixed League', type:'league', location:'Thunderbowl Lanes', city:'Springfield', cost:'$14 per bowler' },
+    { id:2, date:'2026-08-08T10:00:00', name:'Summer Scratch Tournament', type:'tournament', location:'Galaxy Lanes', city:'Rivertown', cost:'$35 entry' },
+    { id:3, date:'2026-08-11T18:30:00', name:"Women's Handicap League", type:'league', location:'Strike Zone', city:'Millbrook', cost:'$13 per bowler' },
+    { id:4, date:'2026-08-22T09:00:00', name:'City Doubles Championship', type:'tournament', location:'Pinnacle Bowl', city:'Capital City', cost:'$50 per team' },
+    { id:5, date:'2026-09-01T19:00:00', name:'Fall Kickoff League', type:'league', location:'Thunderbowl Lanes', city:'Springfield', cost:'$15 per bowler' },
+    { id:6, date:'2026-09-12T11:00:00', name:'Rookie Scratch Tournament', type:'tournament', location:'Galaxy Lanes', city:'Rivertown', cost:'$25 entry' },
+    { id:7, date:'2026-09-15T18:30:00', name:'Senior Circuit League', type:'league', location:'Strike Zone', city:'Millbrook', cost:'$12 per bowler' },
+    { id:8, date:'2026-09-26T09:00:00', name:'State Masters Tournament', type:'tournament', location:'Pinnacle Bowl', city:'Capital City', cost:'$60 entry' }
+  ].map(function(e){ e.dateObj = new Date(e.date); return e; })
+   .sort(function(a,b){ return a.dateObj - b.dateObj; });
+
+  function sameDay(a, b){
+    return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function dateOnly(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function parseDateKey(s){ var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function dateKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function shortDateLabel(d){
+    var mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return mo[d.getMonth()] + ' ' + d.getDate();
+  }
+  function fullDateTimeLabel(d){
+    var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var h = d.getHours(); var ampm = h >= 12 ? 'PM' : 'AM'; var h12 = h % 12 || 12;
+    var mm = d.getMinutes().toString().padStart(2, '0');
+    return days[d.getDay()] + ', ' + months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ' · ' + h12 + ':' + mm + ' ' + ampm;
+  }
+
+  function fmt(ev){
+    var d = ev.dateObj;
+    var months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    var days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    var h = d.getHours(); var ampm = h >= 12 ? 'PM' : 'AM'; var h12 = h % 12 || 12;
+    var mm = d.getMinutes().toString().padStart(2,'0');
+    return {
+      month: months[d.getMonth()],
+      day: days[d.getDay()],
+      dayNum: d.getDate().toString().padStart(2,'0'),
+      monthNum: (d.getMonth()+1).toString().padStart(2,'0'),
+      time: h12 + ':' + mm + ' ' + ampm,
+      timeShort: h12 + ':' + mm + ampm[0]
+    };
+  }
+
+  function filterEvents(filters){
+    return events.filter(function(ev){
+      if(filters.types.length && filters.types.indexOf(ev.type) === -1) return false;
+      if(filters.locations.length && filters.locations.indexOf(ev.location) === -1) return false;
+      if(filters.dateStart && dateOnly(ev.dateObj) < filters.dateStart) return false;
+      if(filters.dateEnd && dateOnly(ev.dateObj) > filters.dateEnd) return false;
+      return true;
+    });
+  }
+
+  function activeFilterCount(state){
+    return (state.dateStart || state.dateEnd ? 1 : 0) + (state.locations.length ? 1 : 0) + (state.types.length === 1 ? 1 : 0);
+  }
+
+  // ---------- shared calendar (month grid + range selection) ----------
+  function makeCalendar(container, onChange){
+    var view = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
+    var start = null, end = null;
+    var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+    function dayCell(d, outside){
+      var classes = ['cal-day'];
+      if(outside) classes.push('is-outside');
+      if(sameDay(d, NOW)) classes.push('is-today');
+      var isStart = start && sameDay(d, start);
+      var isEnd = end ? sameDay(d, end) : (start && !end && sameDay(d, start));
+      if(isStart) classes.push('is-range-start');
+      if(isEnd) classes.push('is-range-end');
+      if(start && end && d > start && d < end) classes.push('is-in-range');
+      return '<button type="button" class="' + classes.join(' ') + '" data-date="' + dateKey(d) + '">' + d.getDate() + '</button>';
+    }
+
+    function render(){
+      var year = view.getFullYear(), month = view.getMonth();
+      var startWeekday = new Date(year, month, 1).getDay();
+      var daysInMonth = new Date(year, month + 1, 0).getDate();
+      var daysInPrevMonth = new Date(year, month, 0).getDate();
+      var cells = '';
+      for(var i = startWeekday - 1; i >= 0; i--){ cells += dayCell(new Date(year, month - 1, daysInPrevMonth - i), true); }
+      for(var d = 1; d <= daysInMonth; d++){ cells += dayCell(new Date(year, month, d), false); }
+      var trailing = (7 - ((startWeekday + daysInMonth) % 7)) % 7;
+      for(var t = 1; t <= trailing; t++){ cells += dayCell(new Date(year, month + 1, t), true); }
+
+      var rangeLabel = 'All dates';
+      if(start && end) rangeLabel = shortDateLabel(start) + ' – ' + shortDateLabel(end);
+      else if(start) rangeLabel = shortDateLabel(start) + ' – select end';
+
+      container.innerHTML =
+        '<div class="cal-nav">' +
+          '<button type="button" class="cal-nav-btn" data-cal-prev aria-label="Previous month">‹</button>' +
+          '<div class="cal-month-label">' + monthNames[month] + ' ' + year + '</div>' +
+          '<button type="button" class="cal-nav-btn" data-cal-next aria-label="Next month">›</button>' +
+        '</div>' +
+        '<div class="cal-weekdays"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>' +
+        '<div class="cal-grid">' + cells + '</div>' +
+        '<div class="cal-footer">' +
+          '<span class="cal-range-label">' + rangeLabel + '</span>' +
+          '<button type="button" class="cal-clear-btn"' + (start || end ? '' : ' disabled') + ' data-cal-clear>Clear</button>' +
+        '</div>';
+    }
+
+    container.addEventListener('click', function(e){
+      if(e.target.closest('[data-cal-prev]')){ view.setMonth(view.getMonth() - 1); render(); return; }
+      if(e.target.closest('[data-cal-next]')){ view.setMonth(view.getMonth() + 1); render(); return; }
+      if(e.target.closest('[data-cal-clear]')){ start = null; end = null; render(); onChange(start, end); return; }
+      var dayEl = e.target.closest('.cal-day');
+      if(dayEl){
+        var d = parseDateKey(dayEl.dataset.date);
+        if(!start || (start && end)){ start = d; end = null; }
+        else if(d < start){ end = start; start = d; }
+        else { end = d; }
+        render();
+        onChange(start, end);
+      }
+    });
+
+    render();
+    return { reset: function(){ start = null; end = null; render(); onChange(start, end); } };
+  }
+
+  // ---------- shared multi-select location dropdown ----------
+  function wireLocationDropdown(opts){
+    var btn = document.getElementById(opts.btnId);
+    var label = document.getElementById(opts.labelId);
+    var menu = document.getElementById(opts.menuId);
+    var allRow = menu.querySelector('[data-loc-all]');
+    var rows = menu.querySelectorAll('[data-loc-value]');
+    var selected = [];
+
+    function updateLabel(){
+      if(selected.length === 0) label.textContent = 'All Lanes';
+      else if(selected.length === 1) label.textContent = selected[0];
+      else label.textContent = selected.length + ' Lanes';
+      allRow.classList.toggle('is-selected', selected.length === 0);
+    }
+    function open(){ menu.classList.add('is-open'); btn.classList.add('is-open'); }
+    function close(){ menu.classList.remove('is-open'); btn.classList.remove('is-open'); }
+
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      menu.classList.contains('is-open') ? close() : open();
+    });
+    document.addEventListener('click', function(e){
+      if(menu.classList.contains('is-open') && !menu.contains(e.target) && e.target !== btn) close();
+    });
+    function clearAll(){
+      selected = [];
+      rows.forEach(function(r){ r.classList.remove('is-selected'); });
+      updateLabel();
+      opts.onChange(selected);
+    }
+
+    allRow.addEventListener('click', clearAll);
+    rows.forEach(function(row){
+      row.addEventListener('click', function(){
+        var v = row.dataset.locValue;
+        var idx = selected.indexOf(v);
+        if(idx > -1){ selected.splice(idx, 1); row.classList.remove('is-selected'); }
+        else { selected.push(v); row.classList.add('is-selected'); }
+        updateLabel();
+        opts.onChange(selected);
+      });
+    });
+
+    return { close: close, reset: clearAll };
+  }
+
+  function wireFilterOverlay(opts){
+    var toggle = document.getElementById(opts.toggleId);
+    var overlay = document.getElementById(opts.overlayId);
+    var doneBtn = document.getElementById(opts.doneId);
+    var badge = document.getElementById(opts.badgeId);
+    var closers = overlay.querySelectorAll('[data-' + opts.closeAttr + ']');
+
+    function open(){ overlay.classList.add('is-open'); toggle.classList.add('is-open'); toggle.setAttribute('aria-expanded', 'true'); }
+    function close(){ overlay.classList.remove('is-open'); toggle.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); }
+
+    toggle.addEventListener('click', function(){
+      overlay.classList.contains('is-open') ? close() : open();
+    });
+    closers.forEach(function(el){ el.addEventListener('click', close); });
+    if(doneBtn) doneBtn.addEventListener('click', close);
+
+    return {
+      updateBadge: function(state){
+        var n = activeFilterCount(state);
+        badge.textContent = n;
+        badge.classList.toggle('is-visible', n > 0);
+      }
+    };
+  }
+
+  // ---------- 01 Scoreboard ----------
+  (function(){
+    var root = document.getElementById('sb-root');
+    var list = document.getElementById('sb-list');
+    var state = { dateStart:null, dateEnd:null, locations:[], types:['league','tournament'] };
+    var overlay = wireFilterOverlay({ toggleId:'sb-filter-toggle', overlayId:'sb-overlay', doneId:'sb-filter-done', badgeId:'sb-badge', closeAttr:'sb-close' });
+
+    var sbHeader = root.querySelector('.sb-header');
+    var sbScrollArea = root.querySelector('.filter-body.sb-body > .scroll-area');
+    sbScrollArea.addEventListener('scroll', function(){
+      sbHeader.classList.toggle('is-condensed', sbScrollArea.scrollTop > 16);
+    });
+
+    var sbCalendar = makeCalendar(document.getElementById('sb-calendar'), function(start, end){
+      state.dateStart = start; state.dateEnd = end; render();
+    });
+    var sbLocDropdown = wireLocationDropdown({ btnId:'sb-loc-toggle', labelId:'sb-loc-label', menuId:'sb-loc-menu', onChange:function(locations){
+      state.locations = locations; render();
+    }});
+
+    var sbTypeBtns = root.querySelectorAll('[data-group="type"] .sb-type-btn');
+    sbTypeBtns.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var t = btn.dataset.type;
+        var active = state.types.indexOf(t) > -1;
+        if(active && state.types.length === 1) return; // keep at least one
+        if(active){ state.types = state.types.filter(function(x){ return x !== t; }); btn.classList.remove('is-active'); }
+        else { state.types.push(t); btn.classList.add('is-active'); }
+        render();
+      });
+    });
+
+    document.getElementById('sb-filter-clear').addEventListener('click', function(){
+      sbCalendar.reset();
+      sbLocDropdown.reset();
+      state.types = ['league', 'tournament'];
+      sbTypeBtns.forEach(function(btn){ btn.classList.add('is-active'); });
+      render();
+    });
+
+    var sbChevronSvg = '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+    list.addEventListener('click', function(e){
+      var registerBtn = e.target.closest('.sb-register-btn');
+      if(registerBtn){ e.preventDefault(); return; }
+      var summary = e.target.closest('.sb-card-summary');
+      if(summary){
+        var card = summary.closest('.sb-card');
+        var expanded = card.classList.toggle('is-expanded');
+        summary.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      }
+    });
+
+    function render(){
+      overlay.updateBadge(state);
+      var results = filterEvents(state);
+      list.innerHTML = '';
+      if(!results.length){
+        list.innerHTML = '<div class="empty-state">// NO EVENTS MATCH FILTER</div>';
+        return;
+      }
+      results.forEach(function(ev){
+        var f = fmt(ev);
+        var card = document.createElement('div');
+        card.className = 'sb-card';
+        card.dataset.type = ev.type;
+        card.innerHTML =
+          '<div class="sb-card-accent"></div>' +
+          '<button type="button" class="sb-card-summary" aria-expanded="false">' +
+            '<div class="sb-card-time"><div class="sb-card-day">'+f.day+'</div><div class="sb-card-date">'+f.monthNum+'.'+f.dayNum+'</div><div class="sb-card-hour">'+f.timeShort+'</div></div>' +
+            '<div class="sb-card-body"><div class="sb-card-name">'+ev.name+'</div><div class="sb-card-loc">'+ev.location+' · '+ev.city+'</div></div>' +
+            '<div class="sb-card-badge sb-badge-'+ev.type+'">'+ev.type+'</div>' +
+            sbChevronSvg +
+          '</button>' +
+          '<div class="sb-card-details">' +
+            '<div class="sb-detail-row"><span class="sb-detail-label">Address</span><span class="sb-detail-value">'+LOCATION_ADDRESS[ev.location]+'</span></div>' +
+            '<div class="sb-detail-row"><span class="sb-detail-label">Date / Time</span><span class="sb-detail-value">'+fullDateTimeLabel(ev.dateObj)+'</span></div>' +
+            '<div class="sb-detail-row"><span class="sb-detail-label">Cost</span><span class="sb-detail-value">'+ev.cost+'</span></div>' +
+            '<a class="sb-register-btn" href="#">Register Online →</a>' +
+          '</div>';
+        list.appendChild(card);
+      });
+    }
+    render();
+  })();
+
+  // ---------- 02 Score Sheet ----------
+  (function(){
+    var root = document.getElementById('ss-root');
+    var list = document.getElementById('ss-list');
+    var state = { dateStart:null, dateEnd:null, locations:[], types:['league','tournament'] };
+    var overlay = wireFilterOverlay({ toggleId:'ss-filter-toggle', overlayId:'ss-overlay', doneId:'ss-filter-done', badgeId:'ss-badge', closeAttr:'ss-close' });
+
+    root.querySelectorAll('.ss-fold-head').forEach(function(head){
+      head.addEventListener('click', function(){
+        var fold = head.closest('.ss-fold');
+        var wasOpen = fold.classList.contains('is-open');
+        root.querySelectorAll('.ss-fold').forEach(function(f){ f.classList.remove('is-open'); });
+        if(!wasOpen) fold.classList.add('is-open');
+      });
+    });
+
+    function updateSsDateLabel(start, end){
+      var text = 'All dates';
+      if(start && end) text = shortDateLabel(start) + ' – ' + shortDateLabel(end);
+      else if(start) text = shortDateLabel(start) + '+';
+      root.querySelector('[data-fold="date"] .ss-fold-value-text').textContent = text;
+    }
+    var ssCalendar = makeCalendar(document.getElementById('ss-calendar'), function(start, end){
+      state.dateStart = start; state.dateEnd = end;
+      updateSsDateLabel(start, end);
+      render();
+    });
+
+    var ssLocAll = root.querySelector('.ss-option[data-loc-all]');
+    var ssLocRows = root.querySelectorAll('.ss-option[data-loc-value]');
+    function updateSsLocLabel(){
+      var text = 'All lanes';
+      if(state.locations.length === 1) text = state.locations[0];
+      else if(state.locations.length > 1) text = state.locations.length + ' lanes';
+      root.querySelector('[data-fold="location"] .ss-fold-value-text').textContent = text;
+      ssLocAll.classList.toggle('is-selected', state.locations.length === 0);
+    }
+    function clearSsLocations(){
+      state.locations = [];
+      ssLocRows.forEach(function(r){ r.classList.remove('is-selected'); });
+      updateSsLocLabel();
+    }
+    ssLocAll.addEventListener('click', function(){ clearSsLocations(); render(); });
+    ssLocRows.forEach(function(row){
+      row.addEventListener('click', function(){
+        var v = row.dataset.locValue;
+        var idx = state.locations.indexOf(v);
+        if(idx > -1){ state.locations.splice(idx, 1); row.classList.remove('is-selected'); }
+        else { state.locations.push(v); row.classList.add('is-selected'); }
+        updateSsLocLabel();
+        render();
+      });
+    });
+
+    var ssTypeOpts = root.querySelectorAll('.ss-option[data-group="type"]');
+    ssTypeOpts.forEach(function(opt){
+      opt.addEventListener('click', function(){
+        var t = opt.dataset.type;
+        var selected = opt.classList.contains('is-selected');
+        if(selected && state.types.length === 1) return;
+        if(selected){ state.types = state.types.filter(function(x){ return x!==t; }); opt.classList.remove('is-selected'); }
+        else { state.types.push(t); opt.classList.add('is-selected'); }
+        var label = state.types.length === 2 ? 'Both' : (state.types[0] === 'league' ? 'League' : 'Tournament');
+        root.querySelector('[data-fold="type"] .ss-fold-value-text').textContent = label;
+        render();
+      });
+    });
+
+    document.getElementById('ss-filter-clear').addEventListener('click', function(){
+      ssCalendar.reset();
+      clearSsLocations();
+      state.types = ['league', 'tournament'];
+      ssTypeOpts.forEach(function(opt){ opt.classList.add('is-selected'); });
+      root.querySelector('[data-fold="type"] .ss-fold-value-text').textContent = 'Both';
+      render();
+    });
+
+    function render(){
+      overlay.updateBadge(state);
+      var results = filterEvents(state);
+      list.innerHTML = '';
+      if(!results.length){
+        list.innerHTML = '<div class="empty-state">No fixtures match this sheet.</div>';
+        return;
+      }
+      results.forEach(function(ev){
+        var f = fmt(ev);
+        var row = document.createElement('div');
+        row.className = 'ss-row';
+        row.innerHTML =
+          '<div class="ss-date">'+f.monthNum+'<span class="ss-date-sep">/</span>'+f.dayNum+'</div>' +
+          '<div class="ss-info"><div class="ss-name">'+ev.name+'</div><div class="ss-meta">'+ev.location+', '+ev.city+' · '+f.time+'</div></div>' +
+          '<div class="ss-stamp ss-stamp-'+ev.type+'">'+ev.type+'</div>';
+        list.appendChild(row);
+      });
+    }
+    render();
+  })();
+
+  // ---------- 03 Pin Ticket ----------
+  (function(){
+    var root = document.getElementById('pt-root');
+    var list = document.getElementById('pt-list');
+    var state = { dateStart:null, dateEnd:null, locations:[], types:['league','tournament'] };
+    var overlay = wireFilterOverlay({ toggleId:'pt-filter-toggle', overlayId:'pt-overlay', doneId:'pt-filter-done', badgeId:'pt-badge', closeAttr:'pt-close' });
+
+    var ptHeader = root.querySelector('.pt-header');
+    var ptScrollArea = root.querySelector('.filter-body.pt-body > .scroll-area');
+    ptScrollArea.addEventListener('scroll', function(){
+      ptHeader.classList.toggle('is-condensed', ptScrollArea.scrollTop > 16);
+    });
+
+    var ptCalendar = makeCalendar(document.getElementById('pt-calendar'), function(start, end){
+      state.dateStart = start; state.dateEnd = end; render();
+    });
+    var ptLocDropdown = wireLocationDropdown({ btnId:'pt-loc-toggle', labelId:'pt-loc-label', menuId:'pt-loc-menu', onChange:function(locations){
+      state.locations = locations; render();
+    }});
+
+    var ptTypeBtns = root.querySelectorAll('[data-group="type"] .pt-type-btn');
+    ptTypeBtns.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var t = btn.dataset.type;
+        var active = state.types.indexOf(t) > -1;
+        if(active && state.types.length === 1) return;
+        if(active){ state.types = state.types.filter(function(x){ return x!==t; }); btn.classList.remove('is-active'); }
+        else { state.types.push(t); btn.classList.add('is-active'); }
+        render();
+      });
+    });
+
+    document.getElementById('pt-filter-clear').addEventListener('click', function(){
+      ptCalendar.reset();
+      ptLocDropdown.reset();
+      state.types = ['league', 'tournament'];
+      ptTypeBtns.forEach(function(btn){ btn.classList.add('is-active'); });
+      render();
+    });
+
+    var ptChevronSvg = '<svg class="pt-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+    list.addEventListener('click', function(e){
+      var registerBtn = e.target.closest('.pt-register-btn');
+      if(registerBtn){ e.preventDefault(); return; }
+      var summary = e.target.closest('.pt-ticket-summary');
+      if(summary){
+        var ticket = summary.closest('.pt-ticket');
+        var expanded = ticket.classList.toggle('is-expanded');
+        summary.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      }
+    });
+
+    function render(){
+      overlay.updateBadge(state);
+      var results = filterEvents(state);
+      list.innerHTML = '';
+      if(!results.length){
+        list.innerHTML = '<div class="empty-state">Sold out of matching dates</div>';
+        return;
+      }
+      results.forEach(function(ev){
+        var f = fmt(ev);
+        var ticket = document.createElement('div');
+        ticket.className = 'pt-ticket';
+        ticket.innerHTML =
+          '<button type="button" class="pt-ticket-summary" aria-expanded="false">' +
+            '<div class="pt-stub"><div class="pt-stub-month">'+f.month+'</div><div class="pt-stub-day">'+f.dayNum+'</div><div class="pt-stub-time">'+f.time+'</div></div>' +
+            '<div class="pt-perf"></div>' +
+            '<div class="pt-main"><span class="pt-flag pt-flag-'+ev.type+'">'+ev.type+'</span><div class="pt-name">'+ev.name+'</div><div class="pt-loc">'+ev.location+' — '+ev.city+'</div></div>' +
+            ptChevronSvg +
+          '</button>' +
+          '<div class="pt-ticket-details">' +
+            '<div class="pt-detail-row"><span class="pt-detail-label">Address</span><span class="pt-detail-value">'+LOCATION_ADDRESS[ev.location]+'</span></div>' +
+            '<div class="pt-detail-row"><span class="pt-detail-label">Date &amp; Time</span><span class="pt-detail-value">'+fullDateTimeLabel(ev.dateObj)+'</span></div>' +
+            '<div class="pt-detail-row"><span class="pt-detail-label">Cost</span><span class="pt-detail-value">'+ev.cost+'</span></div>' +
+            '<a class="pt-register-btn" href="#">Register Online →</a>' +
+          '</div>';
+        list.appendChild(ticket);
+      });
+    }
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

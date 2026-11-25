@@ -1,24 +1,67 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import HomePage from "@/views/HomePage.vue";
-import { getEvents } from "@/services/apiClient";
-import { makeEvent } from "../fixtures/events";
+import HouseMap from "@/components/HouseMap.vue";
+import CategoryFilter from "@/components/CategoryFilter.vue";
+import { getEvents, getLocations } from "@/services/apiClient";
+import { makeEvent, makeLocation } from "../fixtures/events";
 
 vi.mock("@/services/apiClient", () => ({
   getEvents: vi.fn(),
+  getLocations: vi.fn(),
 }));
 
 const mockedGetEvents = vi.mocked(getEvents);
+const mockedGetLocations = vi.mocked(getLocations);
+
+const CAL_BOWL = makeLocation();
+const WESTMINSTER = makeLocation({
+  id: 2,
+  name: "Westminster Lanes",
+  address: "6471 Westminster Blvd",
+  city: "Westminster",
+  latitude: 33.75,
+  longitude: -117.99,
+});
+const EMPTY_HOUSE = makeLocation({ id: 3, name: "Quiet Lanes", latitude: 33.8, longitude: -118.0 });
+const EVENTS = [
+  makeEvent(),
+  makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
+  makeEvent({ id: 3, name: "Westminster Tuesday Trios", location_id: 2, location: WESTMINSTER }),
+];
+const AROUND_CAL_BOWL = { south: 33.8, west: -118.2, north: 33.9, east: -118.1 };
+const EVERYWHERE = { south: 33, west: -119, north: 35, east: -117 };
+
+const passthrough = { template: "<div><slot /></div>" };
+
+function mountPage(): VueWrapper {
+  return mount(HomePage, {
+    global: {
+      stubs: { HouseMap: true, IonModal: passthrough, IonPopover: passthrough },
+    },
+  });
+}
+
+async function loadedPage(bounds = EVERYWHERE): Promise<VueWrapper> {
+  const wrapper = mountPage();
+  await flushPromises();
+  wrapper.findComponent(HouseMap).vm.$emit("bounds-change", bounds);
+  await flushPromises();
+  return wrapper;
+}
+
+const cardNames = (wrapper: VueWrapper) =>
+  wrapper.findAll(".sb-card-name").map((card) => card.text());
 
 describe("HomePage.vue", () => {
   beforeEach(() => {
-    mockedGetEvents.mockReset();
+    mockedGetEvents.mockReset().mockResolvedValue(EVENTS);
+    mockedGetLocations.mockReset().mockResolvedValue([CAL_BOWL, WESTMINSTER, EMPTY_HOUSE]);
   });
 
-  test("renders the scoreboard header and live indicator", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("renders the scoreboard header", () => {
+    mockedGetEvents.mockReturnValue(new Promise(() => {}));
+    const wrapper = mountPage();
 
     expect(wrapper.find(".sb-title").text()).toBe("My Bowling World");
     expect(wrapper.find(".sb-live-text").text()).toBe("Live Event Board");
@@ -26,51 +69,84 @@ describe("HomePage.vue", () => {
 
   test("shows a loading message while events are fetched", () => {
     mockedGetEvents.mockReturnValue(new Promise(() => {}));
-    const wrapper = mount(HomePage);
+    const wrapper = mountPage();
 
     expect(wrapper.find('[role="status"]').text()).toContain("Loading events");
   });
 
-  test("renders one card per event", async () => {
-    mockedGetEvents.mockResolvedValue([
-      makeEvent(),
-      makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
-    ]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("passes every mapped house to the map, including ones with no events", async () => {
+    const wrapper = await loadedPage();
 
-    const cards = wrapper.findAll(".sb-card");
-    expect(cards).toHaveLength(2);
-    expect(cards[0].find(".sb-card-name").text()).toBe(
-      "Fall Classic Mixed League",
-    );
-    expect(cards[1].attributes("data-category")).toBe("tournament");
+    const houses = wrapper.findComponent(HouseMap).props("houses");
+    expect(houses.map((h: { events: unknown[] }) => h.events.length)).toEqual([2, 1, 0]);
   });
 
-  test("shows an empty message when there are no events", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
+  test("lists only events at houses inside the visible map area", async () => {
+    const wrapper = await loadedPage(AROUND_CAL_BOWL);
+
+    expect(cardNames(wrapper)).toEqual(["Fall Classic Mixed League", "Southland Scratch Open"]);
+    expect(wrapper.find(".sheet-count").text()).toContain("2 events in view");
+    expect(wrapper.find(".sb-live-text").text()).toBe("1 house in view");
+  });
+
+  test("selecting a house lists just its events", async () => {
+    const wrapper = await loadedPage();
+
+    wrapper.findComponent(HouseMap).vm.$emit("select", 2);
     await flushPromises();
 
-    expect(wrapper.find(".sb-message").text()).toContain("No events scheduled");
-    expect(wrapper.find(".sb-card").exists()).toBe(false);
+    expect(wrapper.find(".sheet-house-name").text()).toBe("Westminster Lanes");
+    expect(cardNames(wrapper)).toEqual(["Westminster Tuesday Trios"]);
+
+    await wrapper.find(".sheet-back").trigger("click");
+    expect(cardNames(wrapper)).toHaveLength(3);
+  });
+
+  test("a house with no events says so", async () => {
+    const wrapper = await loadedPage();
+
+    wrapper.findComponent(HouseMap).vm.$emit("select", 3);
+    await flushPromises();
+
+    expect(wrapper.find(".sheet-body .sb-message").text()).toContain("No events scheduled here");
+  });
+
+  test("the type filter narrows the list and the pin counts", async () => {
+    const wrapper = await loadedPage();
+
+    wrapper.findComponent(CategoryFilter).vm.$emit("toggle", "league");
+    await flushPromises();
+
+    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+    const houses = wrapper.findComponent(HouseMap).props("houses");
+    expect(houses.map((h: { events: unknown[] }) => h.events.length)).toEqual([1, 0, 0]);
+    expect(wrapper.find(".sb-badge").exists()).toBe(true);
+  });
+
+  test("the last selected type can't be turned off", async () => {
+    const wrapper = await loadedPage();
+    const filter = wrapper.findComponent(CategoryFilter);
+
+    filter.vm.$emit("toggle", "league");
+    filter.vm.$emit("toggle", "tournament");
+    await flushPromises();
+
+    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
   });
 
   test("shows an error with a retry that refetches", async () => {
-    mockedGetEvents
+    mockedGetEvents.mockReset()
       .mockRejectedValueOnce(new Error("Network Error"))
-      .mockResolvedValueOnce([makeEvent()]);
-    const wrapper = mount(HomePage);
+      .mockResolvedValueOnce(EVENTS);
+    const wrapper = mountPage();
     await flushPromises();
 
-    expect(wrapper.find('[role="alert"]').text()).toContain(
-      "Couldn't reach the event board",
-    );
+    expect(wrapper.find('[role="alert"]').text()).toContain("Couldn't reach the event board");
 
     await wrapper.find(".sb-retry").trigger("click");
     await flushPromises();
 
     expect(mockedGetEvents).toHaveBeenCalledTimes(2);
-    expect(wrapper.findAll(".sb-card")).toHaveLength(1);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 });

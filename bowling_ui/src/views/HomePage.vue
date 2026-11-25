@@ -1,75 +1,147 @@
 <template>
   <ion-page>
-    <ScoreboardHeader />
-    <ion-content :fullscreen="true">
-      <p v-if="status === 'loading'" class="sb-message" role="status">
-        // Loading events…
-      </p>
-      <div v-else-if="status === 'error'" class="sb-message" role="alert">
-        <p>// Couldn't reach the event board</p>
-        <button type="button" class="sb-retry" @click="load">Retry</button>
-      </div>
-      <p v-else-if="events.length === 0" class="sb-message">
-        // No events scheduled
-      </p>
-      <ul v-else class="sb-list">
-        <li v-for="event in events" :key="event.id">
-          <EventCard :event="event" />
-        </li>
-      </ul>
+    <ScoreboardHeader :status-text="statusText">
+      <template #end>
+        <button
+          id="filter-toggle"
+          type="button"
+          class="sb-icon-btn"
+          aria-label="Filters"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4" />
+          </svg>
+          <span v-if="isFiltered" class="sb-badge" aria-label="1 filter on">1</span>
+        </button>
+      </template>
+    </ScoreboardHeader>
+
+    <ion-content :scroll-y="false">
+      <HouseMap
+        :houses="houses"
+        :selected-id="selectedHouse?.location.id ?? null"
+        @select="onSelectHouse"
+        @clear-selection="selectHouse(null)"
+        @bounds-change="setBounds"
+      />
+      <ion-popover trigger="filter-toggle" class="filter-popover">
+        <CategoryFilter
+          :selected="categories"
+          @toggle="toggleCategory"
+          @reset="resetFilters"
+        />
+      </ion-popover>
     </ion-content>
+
+    <EventSheet
+      ref="sheet"
+      :events="listedEvents"
+      :house="selectedHouse"
+      :status="status"
+      :is-filtered="isFiltered"
+      @clear-selection="selectHouse(null)"
+      @retry="load"
+    />
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue";
-import { IonPage, IonContent } from "@ionic/vue";
-import EventCard from "@/components/EventCard.vue";
+import { computed, onMounted, ref } from "vue";
+import { IonContent, IonPage, IonPopover } from "@ionic/vue";
+import CategoryFilter from "@/components/CategoryFilter.vue";
+import EventSheet from "@/components/EventSheet.vue";
+import HouseMap from "@/components/HouseMap.vue";
 import ScoreboardHeader from "@/components/ScoreboardHeader.vue";
-import { useEvents } from "@/composables/useEvents";
+import { useEventMap } from "@/composables/useEventMap";
 
-const { events, status, load } = useEvents();
+const {
+  status,
+  load,
+  categories,
+  isFiltered,
+  toggleCategory,
+  resetFilters,
+  houses,
+  housesInView,
+  selectedHouse,
+  selectHouse,
+  listedEvents,
+  setBounds,
+} = useEventMap();
+
+const sheet = ref<InstanceType<typeof EventSheet> | null>(null);
+
+const statusText = computed(() => {
+  if (status.value !== "ready") return "Live Event Board";
+  const count = housesInView.value.length;
+  return `${count} ${count === 1 ? "house" : "houses"} in view`;
+});
+
+function onSelectHouse(id: number): void {
+  selectHouse(id);
+  sheet.value?.reveal();
+}
 
 onMounted(load);
 </script>
 
 <style scoped>
-.sb-list {
+.sb-icon-btn {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 14px 16px 24px;
-  list-style: none;
-}
-
-.sb-message {
-  margin: 0;
-  padding: 48px 24px;
-  font-family: var(--sb-font-mono);
-  font-size: 13px;
-  letter-spacing: 0.05em;
-  text-align: center;
-  text-transform: uppercase;
-  color: var(--sb-dim);
-}
-
-.sb-message p {
-  margin: 0;
-}
-
-.sb-retry {
-  margin-top: 16px;
-  padding: 9px 18px;
-  font-family: var(--sb-font-mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sb-accent);
-  background: color-mix(in srgb, var(--sb-accent) 14%, transparent);
-  border: 1px solid var(--sb-accent);
-  border-radius: 8px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 1px;
+  padding: 0;
+  color: var(--sb-muted);
+  background: var(--sb-surface);
+  border: 1px solid #242c38;
+  border-radius: 10px;
   cursor: pointer;
+}
+
+.sb-icon-btn:hover,
+.sb-icon-btn:focus-visible {
+  color: var(--sb-accent);
+  border-color: var(--sb-accent);
+}
+
+.sb-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sb-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-family: var(--sb-font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--sb-bg);
+  background: var(--sb-alert);
+  border-radius: 8px;
+}
+
+.filter-popover {
+  --background: var(--sb-surface);
+  --width: 280px;
 }
 </style>

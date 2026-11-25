@@ -11,6 +11,9 @@ export interface Location {
   city: string;
   state: string;
   zip: string;
+  /** Null until the API has geocoded the address. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface Event {
@@ -28,5 +31,10 @@ export interface Event {
 
 export async function getEvents(): Promise<Event[]> {
   const { data } = await api.get<Event[]>("/events/");
+  return data;
+}
+
+export async function getLocations(): Promise<Location[]> {
+  const { data } = await api.get<Location[]>("/locations/");
   return data;
 }

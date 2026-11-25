@@ -2,11 +2,14 @@
   <ion-header class="ion-no-border">
     <ion-toolbar>
       <div class="sb-header">
-        <h1 class="sb-title">My Bowling World</h1>
-        <div class="sb-live">
-          <span class="sb-live-dot" aria-hidden="true"></span>
-          <span class="sb-live-text">Live Event Board</span>
+        <div>
+          <h1 class="sb-title">My Bowling World</h1>
+          <div class="sb-live">
+            <span class="sb-live-dot" aria-hidden="true"></span>
+            <span class="sb-live-text">{{ statusText }}</span>
+          </div>
         </div>
+        <slot name="end"></slot>
       </div>
     </ion-toolbar>
   </ion-header>
@@ -14,10 +17,18 @@
 
 <script setup lang="ts">
 import { IonHeader, IonToolbar } from "@ionic/vue";
+
+withDefaults(defineProps<{ statusText?: string }>(), {
+  statusText: "Live Event Board",
+});
 </script>
 
 <style scoped>
 .sb-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   padding: 6px 16px 14px 20px;
 }
 
