@@ -15,13 +15,13 @@ describe("HomePage.vue", () => {
     mockedGetEvents.mockReset();
   });
 
-  test("renders the scoreboard header and live indicator", async () => {
+  test("renders the header", async () => {
     mockedGetEvents.mockResolvedValue([]);
     const wrapper = mount(HomePage);
     await flushPromises();
 
-    expect(wrapper.find(".sb-title").text()).toBe("My Bowling World");
-    expect(wrapper.find(".sb-live-text").text()).toBe("Live Event Board");
+    expect(wrapper.find(".bw-title").text()).toBe("What's coming up");
+    expect(wrapper.find(".bw-today").text()).not.toBe("");
   });
 
   test("shows a loading message while events are fetched", () => {
@@ -31,7 +31,7 @@ describe("HomePage.vue", () => {
     expect(wrapper.find('[role="status"]').text()).toContain("Loading events");
   });
 
-  test("renders one card per event", async () => {
+  test("splits events into tournament and weekly league sections", async () => {
     mockedGetEvents.mockResolvedValue([
       makeEvent(),
       makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
@@ -39,12 +39,25 @@ describe("HomePage.vue", () => {
     const wrapper = mount(HomePage);
     await flushPromises();
 
-    const cards = wrapper.findAll(".sb-card");
-    expect(cards).toHaveLength(2);
-    expect(cards[0].find(".sb-card-name").text()).toBe(
-      "Fall Classic Mixed League",
+    const sections = wrapper.findAll(".bw-section");
+    expect(sections).toHaveLength(2);
+    expect(sections[0].find(".bw-section-title").text()).toBe("Tournaments");
+    expect(sections[0].find(".bw-card-name").text()).toBe(
+      "Southland Scratch Open",
     );
-    expect(cards[1].attributes("data-category")).toBe("tournament");
+    expect(sections[1].find(".bw-section-title").text()).toBe("Weekly leagues");
+    expect(sections[1].find(".bw-card").attributes("data-category")).toBe(
+      "league",
+    );
+  });
+
+  test("leaves out a section with no events", async () => {
+    mockedGetEvents.mockResolvedValue([makeEvent()]);
+    const wrapper = mount(HomePage);
+    await flushPromises();
+
+    const titles = wrapper.findAll(".bw-section-title").map((t) => t.text());
+    expect(titles).toEqual(["Weekly leagues"]);
   });
 
   test("shows an empty message when there are no events", async () => {
@@ -52,8 +65,8 @@ describe("HomePage.vue", () => {
     const wrapper = mount(HomePage);
     await flushPromises();
 
-    expect(wrapper.find(".sb-message").text()).toContain("No events scheduled");
-    expect(wrapper.find(".sb-card").exists()).toBe(false);
+    expect(wrapper.find(".bw-message").text()).toContain("No events");
+    expect(wrapper.find(".bw-card").exists()).toBe(false);
   });
 
   test("shows an error with a retry that refetches", async () => {
@@ -64,13 +77,13 @@ describe("HomePage.vue", () => {
     await flushPromises();
 
     expect(wrapper.find('[role="alert"]').text()).toContain(
-      "Couldn't reach the event board",
+      "couldn't load the events",
     );
 
-    await wrapper.find(".sb-retry").trigger("click");
+    await wrapper.find(".bw-retry").trigger("click");
     await flushPromises();
 
     expect(mockedGetEvents).toHaveBeenCalledTimes(2);
-    expect(wrapper.findAll(".sb-card")).toHaveLength(1);
+    expect(wrapper.findAll(".bw-card")).toHaveLength(1);
   });
 });

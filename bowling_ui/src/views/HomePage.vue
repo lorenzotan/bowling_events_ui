@@ -1,22 +1,33 @@
 <template>
   <ion-page>
-    <ScoreboardHeader />
-    <ion-content :fullscreen="true">
-      <p v-if="status === 'loading'" class="sb-message" role="status">
-        // Loading events…
-      </p>
-      <div v-else-if="status === 'error'" class="sb-message" role="alert">
-        <p>// Couldn't reach the event board</p>
-        <button type="button" class="sb-retry" @click="load">Retry</button>
+    <AppHeader />
+    <ion-content :fullscreen="true" class="bw-lanes">
+      <div class="bw-content">
+        <p v-if="status === 'loading'" class="bw-message" role="status">
+          Loading events…
+        </p>
+        <div v-else-if="status === 'error'" class="bw-message" role="alert">
+          <p>We couldn't load the events. Please check your connection.</p>
+          <button type="button" class="bw-retry" @click="load">Try again</button>
+        </div>
+        <p v-else-if="events.length === 0" class="bw-message">
+          No events are scheduled yet.
+        </p>
+        <template v-else>
+          <EventSection
+            v-if="tournaments.length"
+            title="Tournaments"
+            kind="tournament"
+            :cards="tournaments"
+          />
+          <EventSection
+            v-if="leagues.length"
+            title="Weekly leagues"
+            kind="league"
+            :cards="leagues"
+          />
+        </template>
       </div>
-      <p v-else-if="events.length === 0" class="sb-message">
-        // No events scheduled
-      </p>
-      <ul v-else class="sb-list">
-        <li v-for="event in events" :key="event.id">
-          <EventCard :event="event" />
-        </li>
-      </ul>
     </ion-content>
   </ion-page>
 </template>
@@ -24,52 +35,56 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { IonPage, IonContent } from "@ionic/vue";
-import EventCard from "@/components/EventCard.vue";
-import ScoreboardHeader from "@/components/ScoreboardHeader.vue";
+import AppHeader from "@/components/AppHeader.vue";
+import EventSection from "@/components/EventSection.vue";
 import { useEvents } from "@/composables/useEvents";
 
-const { events, status, load } = useEvents();
+const { events, status, tournaments, leagues, load } = useEvents();
 
 onMounted(load);
 </script>
 
 <style scoped>
-.sb-list {
+.bw-lanes {
+  --background: var(--bw-lane-color) url("@/assets/lane.svg") center top /
+    390px auto repeat;
+}
+
+.bw-content {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 14px 16px 24px;
-  list-style: none;
+  gap: 28px;
+  max-width: var(--bw-content-width);
+  margin: 0 auto;
+  padding: 16px 16px 32px;
 }
 
-.sb-message {
-  margin: 0;
-  padding: 48px 24px;
-  font-family: var(--sb-font-mono);
-  font-size: 13px;
-  letter-spacing: 0.05em;
+.bw-message {
+  margin: 24px 0 0;
+  padding: 28px 20px;
+  font-size: 20px;
+  line-height: 1.4;
   text-align: center;
-  text-transform: uppercase;
-  color: var(--sb-dim);
+  color: var(--bw-text);
+  background: var(--bw-surface);
+  border: 2px solid var(--bw-border);
+  border-radius: 14px;
 }
 
-.sb-message p {
+.bw-message p {
   margin: 0;
 }
 
-.sb-retry {
-  margin-top: 16px;
-  padding: 9px 18px;
-  font-family: var(--sb-font-mono);
-  font-size: 11.5px;
+.bw-retry {
+  min-height: 52px;
+  margin-top: 18px;
+  padding: 0 28px;
+  font: inherit;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sb-accent);
-  background: color-mix(in srgb, var(--sb-accent) 14%, transparent);
-  border: 1px solid var(--sb-accent);
-  border-radius: 8px;
+  color: #ffffff;
+  background: var(--bw-league-ink);
+  border: none;
+  border-radius: 26px;
   cursor: pointer;
 }
 </style>

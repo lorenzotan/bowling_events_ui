@@ -1,28 +1,31 @@
 /* For information on how to create your own theme, please see:
 http://ionicframework.com/docs/theming/ */
 
-/* Overhead Scoreboard design tokens (see mockups/bowling-events-mockups.html).
-   Scoped to .ios/.md too so they beat the Ionic dark palette's selectors. */
+/* Weekly Agenda design tokens: a light theme with large type and high
+   contrast for older bowlers, over a maple lane wallpaper.
+   Scoped to .ios/.md too so they beat Ionic's own palette selectors. */
 :root,
 :root.ios,
 :root.md {
-  --sb-bg: #0a0d12;
-  --sb-text: #e7edf3;
-  --sb-muted: #7c8798;
-  --sb-accent: #3fe0a5;
-  --sb-alert: #ff7a50;
-  --sb-surface: #12161d;
-  --sb-border: #1e2530;
-  --sb-divider: #202834;
-  --sb-dim: #54606f;
-  --sb-subtle: #8592a3;
-  --sb-font-body: "Helvetica Neue", Arial, sans-serif;
-  --sb-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --bw-bg: #fbf8f3;
+  --bw-panel: rgba(251, 248, 243, 0.9);
+  --bw-surface: #ffffff;
+  --bw-border: #e6ded3;
+  --bw-text: #1f1a17;
+  --bw-muted: #4a423b;
+  --bw-league-ink: #0a4a50;
+  --bw-league-tint: #ddefef;
+  --bw-tournament-ink: #7a3208;
+  --bw-tournament-tint: #fcebdd;
+  --bw-lane-color: #eed7ae;
+  --bw-shadow: 0 4px 14px rgba(60, 40, 10, 0.18);
+  --bw-content-width: 640px;
+  --bw-font-body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
 
-  --ion-font-family: var(--sb-font-body);
-  --ion-background-color: var(--sb-bg);
-  --ion-text-color: var(--sb-text);
-  --ion-toolbar-background: var(--sb-bg);
-  --ion-toolbar-color: var(--sb-text);
-  --ion-toolbar-border-color: transparent;
+  --ion-font-family: var(--bw-font-body);
+  --ion-background-color: var(--bw-bg);
+  --ion-text-color: var(--bw-text);
+  --ion-toolbar-background: var(--bw-panel);
+  --ion-toolbar-color: var(--bw-text);
+  --ion-toolbar-border-color: var(--bw-border);
 }
