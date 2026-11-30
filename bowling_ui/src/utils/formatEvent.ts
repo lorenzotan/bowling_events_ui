@@ -4,18 +4,22 @@ const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
+];
+const WEEKDAY_ABBR_LENGTH = 3;
 const NOON = 12;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const WEEKDAY_ABBR_LENGTH = 3;
+const TWO_DAYS = 2;
 
 export type EventKind = "league" | "tournament";
 
-/** The large block on the left of a card: a calendar date, or "Every Tue". */
+/** The color-coded calendar block on the left of a card. */
 export interface CardBadge {
-  top: string;
-  main: string;
-  bottom: string;
+  weekday: string;
+  day: string;
+  month: string;
 }
 
 /** Display-ready values for one event card. */
@@ -24,9 +28,10 @@ export interface EventCardView {
   kind: EventKind;
   name: string;
   badge: CardBadge;
-  time: string;
+  when: string;
   place: string;
-  season: string;
+  /** ISO start date, kept for sorting; null sorts last. */
+  start_date: string | null;
 }
 
 /** Parse a "YYYY-MM-DD" date as a local calendar date, not UTC midnight. */
@@ -39,17 +44,16 @@ function pad(value: number): string {
   return value.toString().padStart(2, "0");
 }
 
+function shortWeekday(date: Date): string {
+  return WEEKDAYS[date.getDay()].slice(0, WEEKDAY_ABBR_LENGTH);
+}
+
 /** "18:30:00" -> "6:30 PM" */
 export function formatTime(isoTime: string): string {
   const [hours, minutes] = isoTime.split(":").map(Number);
   const hour12 = hours % NOON || NOON;
   const meridiem = hours >= NOON ? "PM" : "AM";
   return `${hour12}:${pad(minutes)} ${meridiem}`;
-}
-
-/** Date -> "Oct 6" */
-function formatShortDate(date: Date): string {
-  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
 }
 
 /** Number of calendar days an event spans, counting both ends. */
@@ -61,41 +65,34 @@ function toKind(category: string): EventKind {
   return category.toLowerCase() === "league" ? "league" : "tournament";
 }
 
-function leagueBadge(event: Event, start: Date | null): CardBadge {
-  const weekday = event.game_day
-    ? event.game_day.slice(0, WEEKDAY_ABBR_LENGTH)
-    : start
-      ? WEEKDAYS[start.getDay()]
-      : "TBA";
-  return { top: "Every", main: weekday, bottom: "" };
-}
-
 function dateBadge(start: Date | null): CardBadge {
-  if (!start) return { top: "", main: "TBA", bottom: "" };
+  if (!start) return { weekday: "", day: "TBA", month: "" };
   return {
-    top: WEEKDAYS[start.getDay()],
-    main: start.getDate().toString(),
-    bottom: MONTHS[start.getMonth()],
+    weekday: shortWeekday(start),
+    day: start.getDate().toString(),
+    month: MONTHS[start.getMonth()],
   };
 }
 
-/** "Oct 6 to Mar 30" for a league season; "" when it has no start date. */
-function leagueSeason(start: Date | null, end: Date | null): string {
-  if (!start) return "";
-  if (!end) return `Starts ${formatShortDate(start)}`;
-  return `${formatShortDate(start)} to ${formatShortDate(end)}`;
+/** "Tuesdays" for a weekly league, from game_day or else the start date. */
+function leagueDays(event: Event, start: Date | null): string {
+  const day = event.game_day ?? (start ? WEEKDAYS[start.getDay()] : "");
+  return day ? `${day}s` : "Weekly";
 }
 
-/** "10:00 AM", plus " · 2 days" for a tournament spanning several days. */
-function tournamentTime(
-  time: string,
-  start: Date | null,
-  end: Date | null,
-): string {
-  const days = start && end ? spanInDays(start, end) : 1;
-  if (days <= 1) return time;
-  const span = `${days} days`;
-  return time ? `${time} · ${span}` : span;
+/** "Saturday", "Sat and Sun", or "Fri to Sun" for a tournament. */
+function tournamentDays(start: Date | null, end: Date | null): string {
+  if (!start) return "";
+  const days = end ? spanInDays(start, end) : 1;
+  if (!end || days <= 1) return WEEKDAYS[start.getDay()];
+  const joiner = days === TWO_DAYS ? "and" : "to";
+  return `${shortWeekday(start)} ${joiner} ${shortWeekday(end)}`;
+}
+
+/** Join the day phrase and time: "Tuesdays at 6:30 PM". */
+function joinWhen(days: string, time: string): string {
+  if (days && time) return `${days} at ${time}`;
+  return days || time;
 }
 
 export function toEventCardView(event: Event): EventCardView {
@@ -103,18 +100,27 @@ export function toEventCardView(event: Event): EventCardView {
   const start = event.start_date ? parseIsoDate(event.start_date) : null;
   const end = event.end_date ? parseIsoDate(event.end_date) : null;
   const time = event.game_time ? formatTime(event.game_time) : "";
+  const days =
+    kind === "league" ? leagueDays(event, start) : tournamentDays(start, end);
   const location = event.location;
-  const isLeague = kind === "league";
 
   return {
     id: event.id,
     kind,
     name: event.name,
-    badge: isLeague ? leagueBadge(event, start) : dateBadge(start),
-    time: isLeague ? time : tournamentTime(time, start, end),
+    badge: dateBadge(start),
+    when: joinWhen(days, time),
     place: location ? `${location.name}, ${location.city}` : "Location TBA",
-    season: isLeague ? leagueSeason(start, end) : "",
+    start_date: event.start_date,
   };
+}
+
+/** Order cards by start date, earliest first; undated cards go last. */
+export function byStartDate(a: EventCardView, b: EventCardView): number {
+  if (a.start_date === b.start_date) return 0;
+  if (a.start_date === null) return 1;
+  if (b.start_date === null) return -1;
+  return a.start_date < b.start_date ? -1 : 1;
 }
 
 /** Today's date for the page header, e.g. "Monday, November 30". */

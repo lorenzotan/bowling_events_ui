@@ -11,6 +11,7 @@ http://ionicframework.com/docs/theming/ */
   --bw-panel: rgba(251, 248, 243, 0.9);
   --bw-surface: #ffffff;
   --bw-border: #e6ded3;
+  --bw-control-border: #cfc4b6;
   --bw-text: #1f1a17;
   --bw-muted: #4a423b;
   --bw-league-ink: #0a4a50;

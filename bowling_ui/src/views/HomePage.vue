@@ -1,6 +1,8 @@
 <template>
   <ion-page>
-    <AppHeader />
+    <AppHeader>
+      <EventFilter v-model="filter" />
+    </AppHeader>
     <ion-content :fullscreen="true" class="bw-lanes">
       <div class="bw-content">
         <p v-if="status === 'loading'" class="bw-message" role="status">
@@ -13,33 +15,34 @@
         <p v-else-if="events.length === 0" class="bw-message">
           No events are scheduled yet.
         </p>
-        <template v-else>
-          <EventSection
-            v-if="tournaments.length"
-            title="Tournaments"
-            kind="tournament"
-            :cards="tournaments"
-          />
-          <EventSection
-            v-if="leagues.length"
-            title="Weekly leagues"
-            kind="league"
-            :cards="leagues"
-          />
-        </template>
+        <p v-else-if="cards.length === 0" class="bw-message">
+          {{ emptyFilterMessage }}
+        </p>
+        <ul v-else class="bw-list">
+          <li v-for="card in cards" :key="card.id">
+            <EventCard :card="card" />
+          </li>
+        </ul>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 import { IonPage, IonContent } from "@ionic/vue";
 import AppHeader from "@/components/AppHeader.vue";
-import EventSection from "@/components/EventSection.vue";
+import EventCard from "@/components/EventCard.vue";
+import EventFilter from "@/components/EventFilter.vue";
 import { useEvents } from "@/composables/useEvents";
 
-const { events, status, tournaments, leagues, load } = useEvents();
+const { events, status, filter, cards, load } = useEvents();
+
+const emptyFilterMessage = computed(() =>
+  filter.value === "league"
+    ? "No leagues are scheduled yet."
+    : "No tournaments are scheduled yet.",
+);
 
 onMounted(load);
 </script>
@@ -51,16 +54,22 @@ onMounted(load);
 }
 
 .bw-content {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
   max-width: var(--bw-content-width);
   margin: 0 auto;
-  padding: 16px 16px 32px;
+  padding: 18px 16px 32px;
+}
+
+.bw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .bw-message {
-  margin: 24px 0 0;
+  margin: 8px 0 0;
   padding: 28px 20px;
   font-size: 20px;
   line-height: 1.4;

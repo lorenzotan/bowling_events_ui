@@ -1,23 +1,28 @@
 import { computed, ref } from "vue";
 import { getEvents, type Event } from "@/services/apiClient";
-import { toEventCardView } from "@/utils/formatEvent";
+import {
+  byStartDate,
+  toEventCardView,
+  type EventKind,
+} from "@/utils/formatEvent";
 
 export type LoadStatus = "loading" | "error" | "ready";
+export type EventFilter = "all" | EventKind;
 
 /**
  * Event list plus its fetch status; call `load` to fetch or retry.
- * `tournaments` and `leagues` are the display-ready cards for each section.
+ * `cards` are the display-ready events matching `filter`, ordered by date.
  */
 export function useEvents() {
   const events = ref<Event[]>([]);
   const status = ref<LoadStatus>("loading");
+  const filter = ref<EventFilter>("all");
 
-  const cards = computed(() => events.value.map(toEventCardView));
-  const tournaments = computed(() =>
-    cards.value.filter((card) => card.kind === "tournament"),
-  );
-  const leagues = computed(() =>
-    cards.value.filter((card) => card.kind === "league"),
+  const cards = computed(() =>
+    events.value
+      .map(toEventCardView)
+      .filter((card) => filter.value === "all" || card.kind === filter.value)
+      .sort(byStartDate),
   );
 
   async function load(): Promise<void> {
@@ -30,5 +35,5 @@ export function useEvents() {
     }
   }
 
-  return { events, status, tournaments, leagues, load };
+  return { events, status, filter, cards, load };
 }

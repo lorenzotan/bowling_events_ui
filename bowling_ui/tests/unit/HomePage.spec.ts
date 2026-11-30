@@ -10,15 +10,36 @@ vi.mock("@/services/apiClient", () => ({
 
 const mockedGetEvents = vi.mocked(getEvents);
 
+const league = makeEvent({ id: 1, start_date: "2026-10-06" });
+const tournament = makeEvent({
+  id: 2,
+  name: "Southland Scratch Open",
+  category: "tournament",
+  start_date: "2026-10-10",
+});
+const laterLeague = makeEvent({
+  id: 3,
+  name: "Senior Sunday League",
+  start_date: "2026-11-01",
+});
+
+async function mountWith(events = [laterLeague, tournament, league]) {
+  mockedGetEvents.mockResolvedValue(events);
+  const wrapper = mount(HomePage);
+  await flushPromises();
+  return wrapper;
+}
+
+const cardNames = (wrapper: Awaited<ReturnType<typeof mountWith>>) =>
+  wrapper.findAll(".bw-card-name").map((name) => name.text());
+
 describe("HomePage.vue", () => {
   beforeEach(() => {
     mockedGetEvents.mockReset();
   });
 
   test("renders the header", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+    const wrapper = await mountWith([]);
 
     expect(wrapper.find(".bw-title").text()).toBe("What's coming up");
     expect(wrapper.find(".bw-today").text()).not.toBe("");
@@ -31,39 +52,51 @@ describe("HomePage.vue", () => {
     expect(wrapper.find('[role="status"]').text()).toContain("Loading events");
   });
 
-  test("splits events into tournament and weekly league sections", async () => {
-    mockedGetEvents.mockResolvedValue([
-      makeEvent(),
-      makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
-    ]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("lists every event in date order, color-coded by category", async () => {
+    const wrapper = await mountWith();
 
-    const sections = wrapper.findAll(".bw-section");
-    expect(sections).toHaveLength(2);
-    expect(sections[0].find(".bw-section-title").text()).toBe("Tournaments");
-    expect(sections[0].find(".bw-card-name").text()).toBe(
+    expect(cardNames(wrapper)).toEqual([
+      "Fall Classic Mixed League",
       "Southland Scratch Open",
-    );
-    expect(sections[1].find(".bw-section-title").text()).toBe("Weekly leagues");
-    expect(sections[1].find(".bw-card").attributes("data-category")).toBe(
-      "league",
-    );
+      "Senior Sunday League",
+    ]);
+    expect(
+      wrapper.findAll(".bw-card").map((card) => card.attributes("data-category")),
+    ).toEqual(["league", "tournament", "league"]);
   });
 
-  test("leaves out a section with no events", async () => {
-    mockedGetEvents.mockResolvedValue([makeEvent()]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("filters to leagues or tournaments", async () => {
+    const wrapper = await mountWith();
+    const button = (label: string) =>
+      wrapper.findAll(".bw-filter-button").find((b) => b.text() === label)!;
 
-    const titles = wrapper.findAll(".bw-section-title").map((t) => t.text());
-    expect(titles).toEqual(["Weekly leagues"]);
+    await button("Tournaments").trigger("click");
+    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+    expect(button("Tournaments").attributes("aria-pressed")).toBe("true");
+
+    await button("Leagues").trigger("click");
+    expect(cardNames(wrapper)).toEqual([
+      "Fall Classic Mixed League",
+      "Senior Sunday League",
+    ]);
+
+    await button("All").trigger("click");
+    expect(cardNames(wrapper)).toHaveLength(3);
+  });
+
+  test("says so when a filter matches nothing", async () => {
+    const wrapper = await mountWith([league]);
+
+    const tournaments = wrapper
+      .findAll(".bw-filter-button")
+      .find((b) => b.text() === "Tournaments")!;
+    await tournaments.trigger("click");
+
+    expect(wrapper.find(".bw-message").text()).toContain("No tournaments");
   });
 
   test("shows an empty message when there are no events", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+    const wrapper = await mountWith([]);
 
     expect(wrapper.find(".bw-message").text()).toContain("No events");
     expect(wrapper.find(".bw-card").exists()).toBe(false);

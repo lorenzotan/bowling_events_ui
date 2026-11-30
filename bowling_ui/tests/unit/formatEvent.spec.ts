@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  byStartDate,
   formatTime,
   formatToday,
   toEventCardView,
@@ -19,45 +20,47 @@ const tournament = (overrides = {}) =>
   });
 
 describe("toEventCardView", () => {
-  test("shows a league as a weekly event with its season", () => {
+  test("shows a league's first night and its weekly time", () => {
     expect(toEventCardView(makeEvent())).toEqual({
       id: 1,
       kind: "league",
       name: "Fall Classic Mixed League",
-      badge: { top: "Every", main: "Tue", bottom: "" },
-      time: "6:30 PM",
+      badge: { weekday: "Tue", day: "6", month: "Oct" },
+      when: "Tuesdays at 6:30 PM",
       place: "Cal Bowl, Lakewood",
-      season: "Oct 6 to Mar 30",
+      start_date: "2026-10-06",
     });
   });
 
-  test("shows a tournament with its calendar date", () => {
+  test("shows a one-day tournament's weekday and time", () => {
     expect(toEventCardView(tournament())).toMatchObject({
       kind: "tournament",
-      badge: { top: "Sat", main: "10", bottom: "Oct" },
-      time: "10:00 AM",
-      season: "",
+      badge: { weekday: "Sat", day: "10", month: "Oct" },
+      when: "Saturday at 10:00 AM",
     });
   });
 
-  test("notes how many days a multi-day tournament runs", () => {
+  test.each([
+    ["2026-10-24", "2026-10-25", "Sat and Sun at 10:00 AM"],
+    ["2026-10-23", "2026-10-25", "Fri to Sun at 10:00 AM"],
+  ])("describes a tournament from %s to %s", (start, end, expected) => {
     const card = toEventCardView(
-      tournament({ start_date: "2026-10-24", end_date: "2026-10-25" }),
+      tournament({ start_date: start, end_date: end }),
     );
 
-    expect(card.time).toBe("10:00 AM · 2 days");
+    expect(card.when).toBe(expected);
   });
 
   test("reads start_date as a local calendar date", () => {
     const card = toEventCardView(tournament({ start_date: "2026-11-01" }));
 
-    expect(card.badge).toEqual({ top: "Sun", main: "1", bottom: "Nov" });
+    expect(card.badge).toEqual({ weekday: "Sun", day: "1", month: "Nov" });
   });
 
-  test("falls back to the start date's weekday when a league has no game_day", () => {
+  test("uses the start date's weekday when a league has no game_day", () => {
     const card = toEventCardView(makeEvent({ game_day: null }));
 
-    expect(card.badge.main).toBe("Tue");
+    expect(card.when).toBe("Tuesdays at 6:30 PM");
   });
 
   test("treats the category case-insensitively", () => {
@@ -76,15 +79,21 @@ describe("toEventCardView", () => {
       }),
     );
 
-    expect(card.badge).toEqual({ top: "", main: "TBA", bottom: "" });
-    expect(card.time).toBe("");
+    expect(card.badge).toEqual({ weekday: "", day: "TBA", month: "" });
+    expect(card.when).toBe("");
     expect(card.place).toBe("Location TBA");
   });
+});
 
-  test("shows only the start of a league season with no end date", () => {
-    expect(toEventCardView(makeEvent({ end_date: null })).season).toBe(
-      "Starts Oct 6",
-    );
+describe("byStartDate", () => {
+  test("orders by start date with undated events last", () => {
+    const cards = [
+      toEventCardView(makeEvent({ id: 1, start_date: null })),
+      toEventCardView(makeEvent({ id: 2, start_date: "2026-12-12" })),
+      toEventCardView(makeEvent({ id: 3, start_date: "2026-10-06" })),
+    ];
+
+    expect(cards.sort(byStartDate).map((card) => card.id)).toEqual([3, 2, 1]);
   });
 });
 
