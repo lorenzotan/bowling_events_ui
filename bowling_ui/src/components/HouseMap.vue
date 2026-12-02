@@ -54,7 +54,9 @@ const emit = defineEmits<{
   "bounds-change": [bounds: MapBounds];
 }>();
 
-const GEOLOCATION_TIMEOUT_MS = 8000;
+// Capacitor 8 enforces this on iOS too. A cold GPS fix indoors can take a
+// while, and the houses are already shown meanwhile, so be generous.
+const GEOLOCATION_TIMEOUT_MS = 15000;
 const GEOLOCATION_MAX_AGE_MS = 5 * 60 * 1000;
 const FIT_PADDING: [number, number] = [32, 32];
 // Selected house on top, then houses with events, then dots.
