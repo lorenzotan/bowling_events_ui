@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import type { EventFilter } from "@/composables/useEvents";
+import type { EventFilter } from "@/utils/eventMap";
 
 defineProps<{ modelValue: EventFilter }>();
 const emit = defineEmits<{ "update:modelValue": [value: EventFilter] }>();

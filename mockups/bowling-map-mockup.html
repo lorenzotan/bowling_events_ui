@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Map Mockup</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+<style>
+  :root{
+    --page-bg:#F5F3EE; --page-panel:#FFFFFF; --page-ink:#201F1C;
+    --page-muted:#6E6A62; --page-line:#E4E0D6; --page-accent:#33465C;
+
+    /* Overhead Scoreboard tokens (ui/bowling_ui/src/theme/variables.css) */
+    --sb-bg:#0A0D12; --sb-text:#E7EDF3; --sb-muted:#7C8798; --sb-accent:#3FE0A5;
+    --sb-alert:#FF7A50; --sb-surface:#12161D; --sb-border:#1E2530; --sb-divider:#202834;
+    --sb-dim:#54606F; --sb-subtle:#8592A3;
+    --sb-font-body:"Helvetica Neue", Arial, sans-serif;
+    --sb-font-mono:ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --page-bg:#131418; --page-panel:#1B1D22; --page-ink:#ECEAE4;
+      --page-muted:#9A968C; --page-line:#2B2E35; --page-accent:#8FB2D6;
+    }
+  }
+  :root[data-theme="dark"]{
+    --page-bg:#131418; --page-panel:#1B1D22; --page-ink:#ECEAE4;
+    --page-muted:#9A968C; --page-line:#2B2E35; --page-accent:#8FB2D6;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--page-bg); color:var(--page-ink);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  button{ font:inherit; }
+
+  .page{ max-width:980px; margin:0 auto; padding:40px 16px 80px; }
+  .intro{ max-width:640px; margin:0 auto 36px; text-align:center; }
+  .eyebrow{ text-transform:uppercase; letter-spacing:.14em; font-size:12px; font-weight:700; color:var(--page-accent); margin:0 0 10px; }
+  .intro h1{ font-size:clamp(24px,4vw,32px); line-height:1.2; margin:0 0 12px; text-wrap:balance; letter-spacing:-0.01em; }
+  .intro p{ color:var(--page-muted); font-size:15px; line-height:1.6; margin:0; }
+
+  .stage{ display:flex; gap:40px; justify-content:center; align-items:flex-start; flex-wrap:wrap; }
+
+  /* ---------- demo controls ---------- */
+  .demo{
+    width:300px; max-width:100%; background:var(--page-panel); border:1px solid var(--page-line);
+    border-radius:16px; padding:20px; font-size:13.5px; line-height:1.55;
+  }
+  .demo h2{ font-size:14px; margin:0 0 4px; }
+  .demo p{ color:var(--page-muted); margin:0 0 14px; }
+  .demo-label{ font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--page-muted); margin:16px 0 8px; }
+  .seg{ display:flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; }
+  .seg button{
+    flex:1; padding:9px 8px; background:transparent; border:0; color:var(--page-muted); cursor:pointer; font-size:13px; font-weight:600;
+  }
+  .seg button + button{ border-left:1px solid var(--page-line); }
+  .seg button.is-active{ background:var(--page-accent); color:var(--page-panel); }
+  .demo ul{ margin:0; padding-left:18px; color:var(--page-muted); }
+  .demo li{ margin-bottom:6px; }
+  .demo strong{ color:var(--page-ink); }
+
+  /* ---------- phone chrome ---------- */
+  .phone{
+    width:340px; max-width:100%; flex:0 0 auto;
+    background:linear-gradient(155deg,#2c2c2e,#0d0d0e);
+    border-radius:46px; padding:10px; position:relative;
+    box-shadow:0 30px 60px -24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .screen{
+    width:100%; height:700px; border-radius:36px; overflow:hidden; position:relative;
+    background:var(--sb-bg); color:var(--sb-text); font-family:var(--sb-font-body);
+    isolation:isolate;
+  }
+  .notch{ position:absolute; top:10px; left:50%; transform:translateX(-50%); width:84px; height:20px; background:#000; border-radius:12px; z-index:2000; }
+
+  /* ---------- map ---------- */
+  #map{ position:absolute; inset:0 0 72px 0; background:#0E1218; z-index:1; }
+  .leaflet-container{ font-family:var(--sb-font-body); background:#0E1218; }
+  .leaflet-tile-pane{ filter:invert(1) hue-rotate(180deg) brightness(.78) contrast(.92) saturate(.35); }
+  .leaflet-control-attribution{
+    background:rgba(10,13,18,.75) !important; color:var(--sb-dim) !important; font-size:9px !important;
+  }
+  .leaflet-control-attribution a{ color:var(--sb-muted) !important; }
+
+  /* ---------- floating header ---------- */
+  .hud{
+    position:absolute; top:0; left:0; right:0; z-index:1100; pointer-events:none;
+    padding:38px 16px 26px 20px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+    background:linear-gradient(180deg, rgba(10,13,18,.96) 0%, rgba(10,13,18,.82) 60%, rgba(10,13,18,0) 100%);
+  }
+  .hud > *{ pointer-events:auto; }
+  .sb-title{ font-weight:800; font-size:18px; letter-spacing:.03em; text-transform:uppercase; margin:0; }
+  .sb-live{ display:flex; align-items:center; gap:6px; margin-top:5px; }
+  .sb-live-dot{ width:6px; height:6px; border-radius:50%; background:var(--sb-accent); box-shadow:0 0 8px var(--sb-accent); }
+  .sb-live-text{ font-family:var(--sb-font-mono); font-size:10.5px; letter-spacing:.12em; color:var(--sb-muted); text-transform:uppercase; }
+
+  .icon-btn{
+    width:36px; height:36px; border-radius:10px; position:relative; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    background:var(--sb-surface); border:1px solid #242C38; color:var(--sb-muted);
+    -webkit-tap-highlight-color:transparent; transition:all .15s ease;
+  }
+  .icon-btn svg{ width:18px; height:18px; display:block; }
+  .icon-btn.is-open, .icon-btn:hover{ border-color:var(--sb-accent); color:var(--sb-accent); }
+  .badge-count{
+    position:absolute; top:-5px; right:-5px; min-width:16px; height:16px; border-radius:8px; padding:0 4px;
+    font-family:var(--sb-font-mono); font-size:9px; font-weight:800; line-height:1;
+    display:none; align-items:center; justify-content:center; background:var(--sb-alert); color:var(--sb-bg);
+  }
+  .badge-count.is-visible{ display:flex; }
+
+  .locate-btn{ position:absolute; right:14px; z-index:1050; transition:bottom .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+
+  /* ---------- markers ---------- */
+  .house-pin{
+    display:flex; flex-direction:column; align-items:center; transform:translateY(-4px);
+    filter:drop-shadow(0 4px 6px rgba(0,0,0,.55));
+  }
+  .house-pin-face{
+    min-width:30px; height:26px; padding:0 7px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--sb-surface); border:1.5px solid var(--sb-accent); color:var(--sb-accent);
+    font-family:var(--sb-font-mono); font-size:13px; font-weight:800; font-variant-numeric:tabular-nums;
+    box-shadow:0 0 12px rgba(63,224,165,.35), inset 0 0 10px rgba(63,224,165,.12);
+    transition:all .15s ease;
+  }
+  .house-pin-stem{ width:2px; height:8px; background:var(--sb-accent); }
+  .house-pin.is-tournament .house-pin-face{ border-color:var(--sb-alert); color:var(--sb-alert); box-shadow:0 0 12px rgba(255,122,80,.35), inset 0 0 10px rgba(255,122,80,.12); }
+  .house-pin.is-tournament .house-pin-stem{ background:var(--sb-alert); }
+  .house-pin.is-selected .house-pin-face{ background:var(--sb-accent); color:var(--sb-bg); transform:scale(1.15); }
+  .house-pin.is-tournament.is-selected .house-pin-face{ background:var(--sb-alert); }
+
+  .house-dot{
+    width:12px; height:12px; border-radius:50%;
+    background:#2A3340; border:2px solid var(--sb-subtle); box-shadow:0 1px 4px rgba(0,0,0,.6);
+    transition:all .15s ease;
+  }
+  .house-dot.is-selected{ background:var(--sb-text); border-color:var(--sb-text); transform:scale(1.3); }
+
+  .me-dot{
+    width:16px; height:16px; border-radius:50%; background:#4C9BFF; border:3px solid #fff;
+    box-shadow:0 0 0 6px rgba(76,155,255,.25), 0 1px 4px rgba(0,0,0,.5);
+  }
+
+  /* ---------- bottom sheet ---------- */
+  .sheet{
+    position:absolute; left:0; right:0; top:0; height:100%; z-index:1200;
+    background:var(--sb-bg); border-top:1px solid #242C38; border-radius:18px 18px 0 0;
+    box-shadow:0 -14px 30px -10px rgba(0,0,0,.7);
+    display:flex; flex-direction:column;
+    transition:transform .28s cubic-bezier(.2,.8,.2,1);
+    will-change:transform;
+  }
+  .sheet.is-dragging{ transition:none; }
+  .sheet-grab{ flex:0 0 auto; padding:8px 16px 12px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .sheet.is-dragging .sheet-grab{ cursor:grabbing; }
+  .sheet-handle{ width:38px; height:4px; border-radius:2px; background:#2E3744; margin:0 auto 12px; }
+  .sheet-head{ display:flex; align-items:center; gap:10px; min-height:28px; }
+  .sheet-count{
+    font-family:var(--sb-font-mono); font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--sb-muted);
+  }
+  .sheet-count b{ color:var(--sb-accent); font-size:13px; font-variant-numeric:tabular-nums; margin-right:4px; }
+  .back-btn{
+    display:none; align-items:center; gap:4px; padding:5px 9px 5px 7px; border-radius:7px; cursor:pointer;
+    font-family:var(--sb-font-mono); font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    background:var(--sb-surface); border:1px solid #242C38; color:var(--sb-muted);
+  }
+  .back-btn:hover{ border-color:var(--sb-accent); color:var(--sb-accent); }
+  .sheet.is-house .back-btn{ display:inline-flex; }
+
+  .house-head{ display:none; padding:2px 0 0; }
+  .sheet.is-house .house-head{ display:block; }
+  .house-name{ font-size:16px; font-weight:800; letter-spacing:.02em; text-transform:uppercase; margin:10px 0 3px; }
+  .house-addr{ font-size:11.5px; color:var(--sb-subtle); }
+
+  .sheet-scroll{ flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; border-top:1px solid var(--sb-divider); }
+  .sheet-scroll::-webkit-scrollbar{ width:0; }
+
+  .sb-list{ list-style:none; margin:0; padding:12px 16px 120px; display:flex; flex-direction:column; gap:10px; }
+  .sb-card{ background:var(--sb-surface); border:1px solid var(--sb-border); border-radius:10px; position:relative; overflow:hidden; }
+  .sb-card-accent{ position:absolute; left:0; top:0; bottom:0; width:3px; }
+  .sb-card[data-category="league"]{ --card-color:var(--sb-accent); }
+  .sb-card[data-category="tournament"]{ --card-color:var(--sb-alert); }
+  .sb-card .sb-card-accent{ background:var(--card-color); box-shadow:0 0 8px var(--card-color); }
+  .sb-card-summary{ display:flex; align-items:stretch; gap:12px; padding:12px 14px; }
+  .sb-card-time{ flex:0 0 52px; margin-right:2px; padding:0 10px 0 6px; border-right:1px solid var(--sb-divider); font-family:var(--sb-font-mono); text-align:center; }
+  .sb-card-day{ font-size:9.5px; letter-spacing:.1em; color:var(--sb-dim); }
+  .sb-card-date{ font-size:16px; font-weight:700; margin:2px 0; font-variant-numeric:tabular-nums; }
+  .sb-card-hour{ font-size:10px; color:var(--sb-subtle); }
+  .sb-card-body{ flex:1; min-width:0; }
+  .sb-card-name{ font-size:13.5px; font-weight:700; margin:0 0 4px; line-height:1.3; }
+  .sb-card-loc{ font-size:11.5px; color:var(--sb-subtle); }
+  .sb-card-badge{
+    align-self:flex-start; font-family:var(--sb-font-mono); font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    padding:4px 7px; border-radius:5px; white-space:nowrap; margin-top:1px;
+    color:var(--card-color); background:color-mix(in srgb, var(--card-color) 14%, transparent);
+  }
+
+  .sb-message{
+    margin:0; padding:36px 24px; text-align:center; font-family:var(--sb-font-mono); font-size:12px;
+    letter-spacing:.05em; text-transform:uppercase; color:var(--sb-dim); line-height:1.7;
+  }
+
+  /* ---------- filter overlay ---------- */
+  .filter-overlay{ position:absolute; inset:0; z-index:1500; opacity:0; pointer-events:none; transition:opacity .2s ease; }
+  .filter-overlay.is-open{ opacity:1; pointer-events:auto; }
+  .filter-backdrop{ position:absolute; inset:0; background:rgba(4,6,9,.62); }
+  .filter-panel{
+    position:absolute; top:0; left:0; right:0; padding-top:34px;
+    background:var(--sb-surface); border-bottom:1px solid #2A3340; border-radius:0 0 18px 18px;
+    box-shadow:0 20px 40px -20px rgba(0,0,0,.6);
+    transform:translateY(-100%); transition:transform .25s cubic-bezier(.2,.8,.2,1);
+  }
+  .filter-overlay.is-open .filter-panel{ transform:translateY(0); }
+  .panel-head{ display:flex; align-items:center; justify-content:space-between; padding:14px 20px 0; }
+  .panel-title{ font-family:var(--sb-font-mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--sb-muted); }
+  .panel-close{
+    width:28px; height:28px; border-radius:8px; border:0; cursor:pointer; background:#1A2029; color:var(--sb-muted);
+    display:flex; align-items:center; justify-content:center; font-size:12px;
+  }
+  .filters{ padding:6px 20px 4px; }
+  .row-label{ font-family:var(--sb-font-mono); font-size:9.5px; letter-spacing:.16em; color:var(--sb-dim); text-transform:uppercase; margin:10px 0 7px; }
+  .row-note{ font-family:var(--sb-font-mono); font-size:10px; letter-spacing:.04em; color:var(--sb-dim); margin:12px 0 0; line-height:1.6; }
+  .type-row{ display:flex; gap:8px; }
+  .type-btn{
+    flex:1; font-weight:800; font-size:12px; letter-spacing:.08em; text-transform:uppercase; padding:11px 8px; border-radius:8px;
+    background:var(--sb-surface); border:1px solid #242C38; color:var(--sb-dim); cursor:pointer; transition:all .15s ease;
+  }
+  .type-btn[data-type="league"].is-active{ background:rgba(63,224,165,.14); border-color:var(--sb-accent); color:var(--sb-accent); box-shadow:0 0 14px rgba(63,224,165,.18) inset; }
+  .type-btn[data-type="tournament"].is-active{ background:rgba(255,122,80,.14); border-color:var(--sb-alert); color:var(--sb-alert); box-shadow:0 0 14px rgba(255,122,80,.18) inset; }
+  .panel-actions{ display:flex; gap:8px; margin:16px 20px 18px; }
+  .panel-actions button{
+    flex:1; padding:11px; font-family:var(--sb-font-mono); font-weight:700; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase;
+    border-radius:8px; cursor:pointer;
+  }
+  .clear-btn{ background:transparent; color:var(--sb-muted); border:1px solid #242C38; }
+  .done-btn{ background:rgba(63,224,165,.14); color:var(--sb-accent); border:1px solid var(--sb-accent); }
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:absolute; left:50%; top:104px; transform:translate(-50%, -8px); z-index:1300;
+    background:#1A2029; border:1px solid #2A3340; color:var(--sb-muted); border-radius:8px; padding:7px 12px;
+    font-family:var(--sb-font-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap;
+    opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease;
+  }
+  .toast.is-visible{ opacity:1; transform:translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce){
+    .sheet, .filter-panel, .filter-overlay, .locate-btn, .toast{ transition:none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="intro">
+    <p class="eyebrow">Mockup · Event Map</p>
+    <h1>Find events on the map</h1>
+    <p>Bowling houses on a live map. Pins show how many events each house hosts and dots mark houses with none. Drag the sheet up to browse what's in view, and down to focus on the map.</p>
+  </div>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="screen" id="screen">
+        <div id="map" aria-label="Map of bowling houses"></div>
+
+        <div class="hud">
+          <div>
+            <p class="sb-title">My Bowling World</p>
+            <div class="sb-live"><span class="sb-live-dot"></span><span class="sb-live-text" id="hud-text">Live Event Map</span></div>
+          </div>
+          <button class="icon-btn" id="filter-toggle" aria-label="Filters" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4"></polygon></svg>
+            <span class="badge-count" id="filter-badge"></span>
+          </button>
+        </div>
+
+        <button class="icon-btn locate-btn" id="locate-btn" aria-label="Center on my location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+        </button>
+
+        <div class="toast" id="toast" role="status"></div>
+
+        <section class="sheet" id="sheet" aria-label="Events">
+          <div class="sheet-grab" id="sheet-grab">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head">
+              <button class="back-btn" id="back-btn" type="button">‹ In view</button>
+              <span class="sheet-count" id="sheet-count"></span>
+            </div>
+            <div class="house-head">
+              <p class="house-name" id="house-name"></p>
+              <div class="house-addr" id="house-addr"></div>
+            </div>
+          </div>
+          <div class="sheet-scroll" id="sheet-scroll">
+            <ul class="sb-list" id="list"></ul>
+          </div>
+        </section>
+
+        <div class="filter-overlay" id="overlay">
+          <div class="filter-backdrop" data-close></div>
+          <div class="filter-panel" role="dialog" aria-label="Filters">
+            <div class="panel-head">
+              <span class="panel-title">Filters</span>
+              <button class="panel-close" data-close aria-label="Close filters">✕</button>
+            </div>
+            <div class="filters">
+              <div class="row-label">Type</div>
+              <div class="type-row">
+                <button class="type-btn is-active" data-type="league">League</button>
+                <button class="type-btn is-active" data-type="tournament">Tournament</button>
+              </div>
+              <p class="row-note">// Location = visible map area<br>// Date filter coming later</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="clear-btn" id="filter-clear">Clear All</button>
+              <button type="button" class="done-btn" data-close>Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="demo">
+      <h2>Demo controls</h2>
+      <p>These sit outside the phone. They simulate what the browser's location prompt would return.</p>
+
+      <div class="demo-label">Location permission</div>
+      <div class="seg" id="perm-seg">
+        <button data-perm="allow" class="is-active">Allowed</button>
+        <button data-perm="deny">Denied</button>
+      </div>
+
+      <div class="demo-label">Try this</div>
+      <ul>
+        <li><strong>Drag the sheet</strong> by its handle to peek, half or full height.</li>
+        <li><strong>Pan or zoom the map.</strong> The list and count follow the visible area.</li>
+        <li><strong>Tap a pin</strong> to see that house's events. Tap a <strong>dot</strong> to see a house with none.</li>
+        <li><strong>Funnel → Tournament only.</strong> Counts change, and houses with nothing matching drop to dots.</li>
+        <li>Switch to <strong>Denied</strong>. The map falls back to fitting every house that has events.</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<script>
+(() => {
+  "use strict";
+
+  // ---------- fake data (lat/lng would come from geocoding at sync time) ----------
+  const HOUSES = [
+    { id: 1, name: "Thunderbowl Lanes", address: "1200 Arden Way", city: "Sacramento, CA", lat: 38.5970, lng: -121.4290 },
+    { id: 2, name: "Galaxy Lanes",      address: "455 J St",        city: "Sacramento, CA", lat: 38.5800, lng: -121.4980 },
+    { id: 3, name: "Strike Zone",       address: "88 Sunrise Blvd", city: "Rancho Cordova, CA", lat: 38.5920, lng: -121.2710 },
+    { id: 4, name: "Pinnacle Bowl",     address: "301 Main St",     city: "Roseville, CA",  lat: 38.7470, lng: -121.2860 },
+    { id: 5, name: "Kingpin Alley",     address: "62 Elk Grove Blvd", city: "Elk Grove, CA", lat: 38.4090, lng: -121.3720 },
+    { id: 6, name: "Ten Frame Center",  address: "910 Florin Rd",   city: "Sacramento, CA", lat: 38.4960, lng: -121.4650 },
+    { id: 7, name: "Lucky Split Lanes", address: "17 Davis Ave",    city: "West Sacramento, CA", lat: 38.5800, lng: -121.5470 },
+    { id: 8, name: "Gutter Gardens",    address: "4 Madison Ave",   city: "Carmichael, CA", lat: 38.6610, lng: -121.3290 },
+  ];
+
+  const EVENTS = [
+    { house: 1, category: "league",     name: "Tuesday Night Mixed Trios", day: "TUE", date: "12/01", time: "7:00P" },
+    { house: 1, category: "league",     name: "Senior Day League",         day: "THU", date: "12/03", time: "10:00A" },
+    { house: 1, category: "tournament", name: "Holiday Scratch Classic",   day: "SAT", date: "12/12", time: "9:00A" },
+    { house: 2, category: "league",     name: "Downtown Business League",  day: "WED", date: "12/02", time: "6:30P" },
+    { house: 2, category: "tournament", name: "Midnight Madness 9-Pin",    day: "FRI", date: "12/04", time: "11:00P" },
+    { house: 2, category: "tournament", name: "New Year's Eve Doubles",    day: "THU", date: "12/31", time: "8:00P" },
+    { house: 2, category: "league",     name: "Youth Saturday Majors",     day: "SAT", date: "12/05", time: "9:30A" },
+    { house: 3, category: "league",     name: "Monday Men's Handicap",     day: "MON", date: "11/30", time: "7:00P" },
+    { house: 4, category: "tournament", name: "Pinnacle Open",             day: "SAT", date: "01/09", time: "10:00A" },
+    { house: 4, category: "tournament", name: "Baker Doubles Shootout",    day: "SUN", date: "12/13", time: "1:00P" },
+    { house: 5, category: "league",     name: "Couples No-Tap",            day: "FRI", date: "12/04", time: "7:30P" },
+    { house: 5, category: "league",     name: "Sunday Funday Fours",       day: "SUN", date: "12/06", time: "6:00P" },
+    { house: 8, category: "tournament", name: "Turkey Shoot",              day: "SAT", date: "11/28", time: "12:00P" },
+    { house: 8, category: "league",     name: "Ladies Morning Classic",    day: "TUE", date: "12/01", time: "9:30A" },
+  ];
+  // Houses 6 and 7 have no events → dots.
+
+  const SIM_USER = { lat: 38.5830, lng: -121.4700 }; // "allowed" location
+  const USER_ZOOM = 11;
+
+  const housesById = new Map(HOUSES.map((h) => [h.id, h]));
+  const state = {
+    types: new Set(["league", "tournament"]),
+    selectedHouse: null,
+    permission: "allow",
+  };
+
+  // ---------- map ----------
+  const map = L.map("map", { zoomControl: false, attributionControl: true });
+  // Free OpenStreetMap tiles, darkened with CSS; swappable via this one call.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(map);
+
+  const markers = new Map();
+  let meMarker = null;
+
+  function matchingEvents(houseId) {
+    return EVENTS.filter((e) => e.house === houseId && state.types.has(e.category));
+  }
+
+  function markerIcon(house) {
+    const events = matchingEvents(house.id);
+    const selected = state.selectedHouse === house.id;
+    if (events.length === 0) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="house-dot${selected ? " is-selected" : ""}"></div>`,
+        iconSize: [12, 12], iconAnchor: [6, 6],
+      });
+    }
+    const allTournaments = events.every((e) => e.category === "tournament");
+    const cls = ["house-pin", allTournaments ? "is-tournament" : "", selected ? "is-selected" : ""].join(" ");
+    return L.divIcon({
+      className: "",
+      html: `<div class="${cls}"><div class="house-pin-face">${events.length}</div><div class="house-pin-stem"></div></div>`,
+      iconSize: [40, 38], iconAnchor: [20, 38],
+    });
+  }
+
+  function renderMarkers() {
+    for (const house of HOUSES) {
+      const count = matchingEvents(house.id).length;
+      let marker = markers.get(house.id);
+      if (!marker) {
+        marker = L.marker([house.lat, house.lng], { keyboard: true, title: house.name });
+        marker.on("click", (ev) => { L.DomEvent.stopPropagation(ev); selectHouse(house.id); });
+        marker.addTo(map);
+        markers.set(house.id, marker);
+      }
+      marker.setIcon(markerIcon(house));
+      marker.setZIndexOffset(state.selectedHouse === house.id ? 2000 : count > 0 ? 1000 : 0);
+    }
+  }
+
+  map.on("click", () => { if (state.selectedHouse !== null) clearHouse(); });
+  map.on("moveend", renderList);
+
+  // ---------- list ----------
+  const listEl = document.getElementById("list");
+  const countEl = document.getElementById("sheet-count");
+  const hudText = document.getElementById("hud-text");
+  const sheetEl = document.getElementById("sheet");
+
+  function cardHtml(e, showPlace) {
+    const house = housesById.get(e.house);
+    const place = showPlace ? house.name : house.city;
+    const cadence = e.category === "league" ? " · Weekly" : "";
+    return `<li><article class="sb-card" data-category="${e.category}">
+      <div class="sb-card-accent"></div>
+      <div class="sb-card-summary">
+        <div class="sb-card-time"><div class="sb-card-day">${e.day}</div><div class="sb-card-date">${e.date}</div><div class="sb-card-hour">${e.time}</div></div>
+        <div class="sb-card-body"><h3 class="sb-card-name">${e.name}</h3><div class="sb-card-loc">${place}${cadence}</div></div>
+        <span class="sb-card-badge">${e.category}</span>
+      </div></article></li>`;
+  }
+
+  const byDate = (a, b) => a.date.localeCompare(b.date);
+
+  function renderList() {
+    if (state.selectedHouse !== null) {
+      const house = housesById.get(state.selectedHouse);
+      const events = matchingEvents(house.id).sort(byDate);
+      sheetEl.classList.add("is-house");
+      document.getElementById("house-name").textContent = house.name;
+      document.getElementById("house-addr").textContent = `${house.address}, ${house.city}`;
+      countEl.innerHTML = `<b>${events.length}</b>${events.length === 1 ? "event" : "events"}`;
+      const anyAtAll = EVENTS.some((e) => e.house === house.id);
+      listEl.innerHTML = events.length
+        ? events.map((e) => cardHtml(e, false)).join("")
+        : `<li><p class="sb-message">${anyAtAll ? "// No events match your filters" : "// No events scheduled here"}</p></li>`;
+      return;
+    }
+    sheetEl.classList.remove("is-house");
+    const bounds = map.getBounds();
+    const inView = HOUSES.filter((h) => bounds.contains([h.lat, h.lng]));
+    const inViewIds = new Set(inView.map((h) => h.id));
+    const events = EVENTS.filter((e) => inViewIds.has(e.house) && state.types.has(e.category)).sort(byDate);
+    countEl.innerHTML = `<b>${events.length}</b>${events.length === 1 ? "event" : "events"} in view`;
+    hudText.textContent = `${inView.length} ${inView.length === 1 ? "house" : "houses"} in view`;
+    listEl.innerHTML = events.length
+      ? events.map((e) => cardHtml(e, true)).join("")
+      : `<li><p class="sb-message">// No events in this area<br>// Zoom out or pan the map</p></li>`;
+  }
+
+  function selectHouse(id) {
+    state.selectedHouse = id;
+    renderMarkers();
+    renderList();
+    document.getElementById("sheet-scroll").scrollTop = 0;
+    if (currentSnap === "peek") snapTo("half");
+  }
+
+  function clearHouse() {
+    state.selectedHouse = null;
+    renderMarkers();
+    renderList();
+  }
+  document.getElementById("back-btn").addEventListener("click", (ev) => { ev.stopPropagation(); clearHouse(); });
+
+  // ---------- bottom sheet ----------
+  const screenEl = document.getElementById("screen");
+  const grabEl = document.getElementById("sheet-grab");
+  const locateBtn = document.getElementById("locate-btn");
+  let currentSnap = "peek";
+
+  function snapPositions() {
+    const h = screenEl.clientHeight;
+    return { full: 96, half: Math.round(h * 0.48), peek: h - 72 };
+  }
+
+  function setSheetY(y) {
+    sheetEl.style.transform = `translateY(${y}px)`;
+    const h = screenEl.clientHeight;
+    locateBtn.style.bottom = `${h - y + 14}px`;
+    locateBtn.style.opacity = y < 200 ? "0" : "1";
+  }
+
+  function snapTo(name) {
+    currentSnap = name;
+    setSheetY(snapPositions()[name]);
+  }
+
+  let drag = null;
+  grabEl.addEventListener("pointerdown", (ev) => {
+    if (ev.target.closest("button")) return;
+    const start = snapPositions()[currentSnap];
+    drag = { startY: ev.clientY, startPos: start, pos: start, lastY: ev.clientY, lastT: performance.now(), v: 0, moved: false };
+    sheetEl.classList.add("is-dragging");
+    grabEl.setPointerCapture(ev.pointerId);
+  });
+  grabEl.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const snaps = snapPositions();
+    const dy = ev.clientY - drag.startY;
+    if (Math.abs(dy) > 3) drag.moved = true;
+    drag.pos = Math.min(snaps.peek, Math.max(snaps.full, drag.startPos + dy));
+    const now = performance.now();
+    drag.v = (ev.clientY - drag.lastY) / Math.max(1, now - drag.lastT);
+    drag.lastY = ev.clientY; drag.lastT = now;
+    setSheetY(drag.pos);
+  });
+  function endDrag() {
+    if (!drag) return;
+    sheetEl.classList.remove("is-dragging");
+    const snaps = snapPositions();
+    const order = ["full", "half", "peek"];
+    let target;
+    if (!drag.moved) {
+      // tap on handle: cycle peek → half → full → half
+      target = currentSnap === "peek" ? "half" : currentSnap === "half" ? "full" : "half";
+    } else if (Math.abs(drag.v) > 0.5) {
+      const idx = order.indexOf(nearest(drag.pos, snaps));
+      const dir = drag.v > 0 ? 1 : -1;
+      target = order[Math.min(2, Math.max(0, idx + (nearest(drag.pos, snaps) === currentSnap ? dir : 0)))];
+    } else {
+      target = nearest(drag.pos, snaps);
+    }
+    drag = null;
+    snapTo(target);
+  }
+  function nearest(pos, snaps) {
+    return Object.entries(snaps).reduce((best, [k, v]) => (Math.abs(v - pos) < Math.abs(snaps[best] - pos) ? k : best), "peek");
+  }
+  grabEl.addEventListener("pointerup", endDrag);
+  grabEl.addEventListener("pointercancel", endDrag);
+
+  // ---------- filters ----------
+  const overlay = document.getElementById("overlay");
+  const filterToggle = document.getElementById("filter-toggle");
+  const badge = document.getElementById("filter-badge");
+
+  function setOverlay(open) {
+    overlay.classList.toggle("is-open", open);
+    filterToggle.classList.toggle("is-open", open);
+    filterToggle.setAttribute("aria-expanded", String(open));
+  }
+  filterToggle.addEventListener("click", () => setOverlay(!overlay.classList.contains("is-open")));
+  overlay.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", () => setOverlay(false)));
+
+  function applyFilters() {
+    document.querySelectorAll(".type-btn").forEach((b) => b.classList.toggle("is-active", state.types.has(b.dataset.type)));
+    const active = state.types.size < 2 ? 1 : 0;
+    badge.textContent = String(active);
+    badge.classList.toggle("is-visible", active > 0);
+    renderMarkers();
+    renderList();
+  }
+  document.querySelectorAll(".type-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const t = btn.dataset.type;
+      if (state.types.has(t)) {
+        if (state.types.size === 1) return; // keep at least one type selected
+        state.types.delete(t);
+      } else {
+        state.types.add(t);
+      }
+      applyFilters();
+    });
+  });
+  document.getElementById("filter-clear").addEventListener("click", () => {
+    state.types = new Set(["league", "tournament"]);
+    applyFilters();
+  });
+
+  // ---------- initial view / locate ----------
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("is-visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("is-visible"), 2600);
+  }
+
+  function fitAllWithEvents() {
+    const withEvents = HOUSES.filter((h) => EVENTS.some((e) => e.house === h.id));
+    map.fitBounds(L.latLngBounds(withEvents.map((h) => [h.lat, h.lng])), {
+      paddingTopLeft: [24, 100], paddingBottomRight: [24, 30],
+    });
+  }
+
+  // Simulates navigator.geolocation.getCurrentPosition so the demo
+  // lands near the fake houses regardless of where the viewer is.
+  function locate(initial) {
+    if (meMarker) { meMarker.remove(); meMarker = null; }
+    if (state.permission === "allow") {
+      meMarker = L.marker([SIM_USER.lat, SIM_USER.lng], {
+        icon: L.divIcon({ className: "", html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+        interactive: false, zIndexOffset: 3000,
+      }).addTo(map);
+      map.setView([SIM_USER.lat, SIM_USER.lng], USER_ZOOM, { animate: !initial });
+    } else {
+      fitAllWithEvents();
+      if (!initial) toast("// Location unavailable · showing all houses");
+    }
+  }
+  locateBtn.addEventListener("click", () => locate(false));
+
+  document.querySelectorAll("#perm-seg button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.permission = btn.dataset.perm;
+      document.querySelectorAll("#perm-seg button").forEach((b) => b.classList.toggle("is-active", b === btn));
+      state.selectedHouse = null;
+      renderMarkers();
+      locate(false);
+    });
+  });
+
+  // ---------- boot ----------
+  renderMarkers();
+  locate(true);
+  snapTo("peek");
+  renderList();
+  window.addEventListener("resize", () => snapTo(currentSnap));
+})();
+</script>
+</body>
+</html>

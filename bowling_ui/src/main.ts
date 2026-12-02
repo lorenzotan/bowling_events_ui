@@ -3,6 +3,8 @@ import App from './App.vue'
 import router from './router';
 
 import { IonicVue } from '@ionic/vue';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/vue/css/core.css';
@@ -31,6 +33,11 @@ import './theme/variables.css';
 const app = createApp(App)
   .use(IonicVue)
   .use(router);
+
+// Dark status-bar text over the light header, even in iOS dark mode.
+if (Capacitor.isNativePlatform()) {
+  StatusBar.setStyle({ style: Style.Light });
+}
 
 router.isReady().then(() => {
   app.mount('#app');

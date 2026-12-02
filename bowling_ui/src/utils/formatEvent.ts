@@ -1,4 +1,5 @@
 import type { Event } from "@/services/apiClient";
+import type { DateRange } from "@/utils/eventMap";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -46,6 +47,11 @@ function pad(value: number): string {
 
 function shortWeekday(date: Date): string {
   return WEEKDAYS[date.getDay()].slice(0, WEEKDAY_ABBR_LENGTH);
+}
+
+/** "Dec 1" */
+function shortDate(date: Date): string {
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
 }
 
 /** "18:30:00" -> "6:30 PM" */
@@ -130,4 +136,14 @@ export function formatToday(today: Date = new Date()): string {
     month: "long",
     day: "numeric",
   });
+}
+
+/** "Dec 1 to Dec 31", "From Dec 1", "Until Dec 31", or "Any date". */
+export function formatDateRange(range: DateRange): string {
+  const from = range.from ? shortDate(parseIsoDate(range.from)) : "";
+  const to = range.to ? shortDate(parseIsoDate(range.to)) : "";
+  if (from && to) return `${from} to ${to}`;
+  if (from) return `From ${from}`;
+  if (to) return `Until ${to}`;
+  return "Any date";
 }

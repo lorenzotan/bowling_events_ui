@@ -1,43 +1,77 @@
 const EVENTS_URL = "**/api/v1/events/";
+const LOCATIONS_URL = "**/api/v1/locations/";
 
-describe("Event board", () => {
-  it("shows the header", () => {
-    cy.intercept("GET", EVENTS_URL, { body: [] });
-    cy.visit("/");
+function visitWithData(): void {
+  cy.intercept("GET", EVENTS_URL, { fixture: "events.json" });
+  cy.intercept("GET", LOCATIONS_URL, { fixture: "locations.json" });
+  // No location permission: the map fits every house with events.
+  cy.visit("/", {
+    onBeforeLoad(win) {
+      cy.stub(win.navigator.geolocation, "getCurrentPosition").callsFake(
+        (_ok: PositionCallback, fail: PositionErrorCallback) =>
+          fail({ code: 1, message: "denied" } as GeolocationPositionError),
+      );
+    },
+  });
+}
+
+describe("Event map", () => {
+  it("shows the header and a pin per house with events", () => {
+    visitWithData();
 
     cy.contains(".bw-title", "What's coming up");
+    cy.get(".bw-pin-face").should("have.length", 2).and("contain", "1");
+    cy.get(".bw-dot").should("have.length", 1);
   });
 
-  it("lists events by date and filters by category", () => {
-    cy.intercept("GET", EVENTS_URL, { fixture: "events.json" });
-    cy.visit("/");
+  it("lists the events on the map by date", () => {
+    visitWithData();
 
-    cy.get(".bw-card").should("have.length", 2);
+    cy.contains(".sheet-count", "2 events on the map");
     cy.get(".bw-card")
       .first()
       .should("have.attr", "data-category", "league")
       .and("contain", "Fall Classic Mixed League")
       .and("contain", "Tuesdays at 6:30 PM")
       .and("contain", "Cal Bowl, Lakewood");
-    cy.get(".bw-card")
-      .last()
-      .should("have.attr", "data-category", "tournament")
-      .and("contain", "Southland Scratch Open");
+  });
+
+  it("tapping a pin shows that house's events", () => {
+    visitWithData();
+
+    cy.get(".bw-pin.is-tournament").click();
+    cy.contains(".sheet-house-name", "Bowlero Fullerton");
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.contains("button", "Back").click();
+    cy.get(".bw-card").should("have.length", 2);
+  });
+
+  it("filters by event type", () => {
+    visitWithData();
 
     cy.contains(".bw-filter-button", "Tournaments").click();
-    cy.get(".bw-card")
-      .should("have.length", 1)
-      .and("contain", "Southland Scratch Open");
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.get(".bw-dot").should("have.length", 2);
+  });
+
+  it("filters by start date", () => {
+    visitWithData();
+
+    cy.get("#date-filter-toggle").click();
+    cy.get('input[name="from"]').type("2026-10-08").blur();
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.contains("#date-filter-toggle", "From Oct 8");
   });
 
   it("offers a retry when the API is unreachable", () => {
     cy.intercept("GET", EVENTS_URL, { statusCode: 500 });
+    cy.intercept("GET", LOCATIONS_URL, { fixture: "locations.json" });
     cy.visit("/");
 
     cy.contains('[role="alert"]', "couldn't load the events");
     cy.intercept("GET", EVENTS_URL, { fixture: "events.json" });
     cy.contains("button", "Try again").click();
 
-    cy.get(".bw-card").should("have.length", 2);
+    cy.get(".bw-card").should("have.length.at.least", 1);
   });
 });

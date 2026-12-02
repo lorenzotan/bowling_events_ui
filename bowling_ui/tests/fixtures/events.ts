@@ -1,4 +1,18 @@
-import type { Event } from "@/services/apiClient";
+import type { Event, Location } from "@/services/apiClient";
+
+export function makeLocation(overrides: Partial<Location> = {}): Location {
+  return {
+    id: 1,
+    name: "Cal Bowl",
+    address: "2500 E Carson St",
+    city: "Lakewood",
+    state: "CA",
+    zip: "90712",
+    latitude: 33.83,
+    longitude: -118.14,
+    ...overrides,
+  };
+}
 
 export function makeEvent(overrides: Partial<Event> = {}): Event {
   return {
@@ -11,14 +25,7 @@ export function makeEvent(overrides: Partial<Event> = {}): Event {
     game_time: "18:30:00",
     registration_url: null,
     location_id: 1,
-    location: {
-      id: 1,
-      name: "Cal Bowl",
-      address: "2500 E Carson St",
-      city: "Lakewood",
-      state: "CA",
-      zip: "90712",
-    },
+    location: makeLocation(),
     ...overrides,
   };
 }

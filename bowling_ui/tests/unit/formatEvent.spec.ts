@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   byStartDate,
+  formatDateRange,
   formatTime,
   formatToday,
   toEventCardView,
@@ -111,5 +112,16 @@ describe("formatTime", () => {
 describe("formatToday", () => {
   test("spells out the weekday, month and day", () => {
     expect(formatToday(new Date(2026, 10, 30))).toBe("Monday, November 30");
+  });
+});
+
+describe("formatDateRange", () => {
+  test.each([
+    [{ from: "2026-12-01", to: "2026-12-31" }, "Dec 1 to Dec 31"],
+    [{ from: "2026-12-01", to: null }, "From Dec 1"],
+    [{ from: null, to: "2026-12-31" }, "Until Dec 31"],
+    [{ from: null, to: null }, "Any date"],
+  ])("labels %o as %s", (range, expected) => {
+    expect(formatDateRange(range)).toBe(expected);
   });
 });

@@ -1,7 +1,11 @@
 import axios from "axios";
 
+/**
+ * Set VITE_API_BASE_URL at build time (e.g. in .env.local) to point the
+ * app at another API. A phone can't reach the dev machine's "localhost".
+ */
 const api = axios.create({
-  baseURL: "http://localhost:8000/api/v1",
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1",
 });
 
 export interface Location {
@@ -11,6 +15,9 @@ export interface Location {
   city: string;
   state: string;
   zip: string;
+  /** Null until the API has geocoded the address. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface Event {
@@ -28,5 +35,10 @@ export interface Event {
 
 export async function getEvents(): Promise<Event[]> {
   const { data } = await api.get<Event[]>("/events/");
+  return data;
+}
+
+export async function getLocations(): Promise<Location[]> {
+  const { data } = await api.get<Location[]>("/locations/");
   return data;
 }
