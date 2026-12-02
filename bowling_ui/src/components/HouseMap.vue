@@ -38,7 +38,6 @@ import {
   DEFAULT_ZOOM,
   MAX_ZOOM,
   TILE_ATTRIBUTION,
-  TILE_FILTER,
   TILE_URL,
   USER_ZOOM,
 } from "@/utils/mapProvider";
@@ -203,11 +202,7 @@ onMounted(() => {
     DEFAULT_CENTER,
     DEFAULT_ZOOM,
   );
-  const tiles = L.tileLayer(TILE_URL, {
-    maxZoom: MAX_ZOOM,
-    attribution: TILE_ATTRIBUTION,
-  }).addTo(map);
-  tiles.getContainer()?.style.setProperty("filter", TILE_FILTER);
+  L.tileLayer(TILE_URL, { maxZoom: MAX_ZOOM, attribution: TILE_ATTRIBUTION }).addTo(map);
   map.on("moveend", emitBounds);
   map.on("click", () => emit("clear-selection"));
   // Ionic sizes the page after mount; keep Leaflet's idea of the size in step.
