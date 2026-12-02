@@ -73,8 +73,8 @@ function markerIcon(house: House, selected: boolean): L.DivIcon {
     return L.divIcon({
       className: "",
       html: `<div class="bw-dot${selected ? " is-selected" : ""}"></div>`,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
     });
   }
   const tournamentsOnly = house.events.every(
@@ -88,8 +88,8 @@ function markerIcon(house: House, selected: boolean): L.DivIcon {
   return L.divIcon({
     className: "",
     html: `<div class="${classes}"><div class="bw-pin-face">${count}</div><div class="bw-pin-stem"></div></div>`,
-    iconSize: [40, 38],
-    iconAnchor: [20, 38],
+    iconSize: [46, 45],
+    iconAnchor: [23, 45],
   });
 }
 
@@ -157,8 +157,8 @@ function showUser(position: Position): void {
     icon: L.divIcon({
       className: "",
       html: '<div class="bw-me"></div>',
-      iconSize: [16, 16],
-      iconAnchor: [8, 8],
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
     }),
     interactive: false,
     zIndexOffset: Z_SELECTED + 1,
@@ -240,36 +240,36 @@ defineExpose({ locate });
 .house-map-canvas {
   width: 100%;
   height: 100%;
-  background: #0e1218;
+  background: var(--bw-bg);
 }
 
 .house-map-locate {
   position: absolute;
-  top: 12px;
+  top: 14px;
   right: 14px;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 52px;
+  height: 52px;
   padding: 0;
-  color: var(--sb-muted);
-  background: var(--sb-surface);
-  border: 1px solid #242c38;
-  border-radius: 10px;
+  color: var(--bw-league-ink);
+  background: var(--bw-surface);
+  border: 2px solid var(--bw-control-border);
+  border-radius: 50%;
+  box-shadow: var(--bw-shadow);
   cursor: pointer;
 }
 
-.house-map-locate:hover,
 .house-map-locate:focus-visible {
-  color: var(--sb-accent);
-  border-color: var(--sb-accent);
+  outline: 3px solid var(--bw-league-ink);
+  outline-offset: 2px;
 }
 
 .house-map-locate svg {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 </style>
 
@@ -277,93 +277,85 @@ defineExpose({ locate });
      styles can't be scoped; the bw- prefix keeps them from leaking. -->
 <style>
 .house-map .leaflet-container {
-  font-family: var(--sb-font-body);
-  background: #0e1218;
-}
-
-/* Darken the free OSM tiles to match the scoreboard theme. */
-.house-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.78) contrast(0.92)
-    saturate(0.35);
+  font-family: var(--bw-font-body);
+  background: var(--bw-bg);
 }
 
 .house-map .leaflet-control-attribution {
-  font-size: 9px;
-  color: var(--sb-dim);
-  background: rgba(10, 13, 18, 0.75);
+  font-size: 11px;
+  color: var(--bw-muted);
+  background: rgba(255, 255, 255, 0.85);
 }
 
 .house-map .leaflet-control-attribution a {
-  color: var(--sb-muted);
+  color: var(--bw-league-ink);
 }
 
 .bw-pin {
-  --pin-color: var(--sb-accent);
+  --pin-ink: var(--bw-league-ink);
   display: flex;
   flex-direction: column;
   align-items: center;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 3px 5px rgba(60, 40, 10, 0.35));
 }
 
 .bw-pin.is-tournament {
-  --pin-color: var(--sb-alert);
+  --pin-ink: var(--bw-tournament-ink);
 }
 
 .bw-pin-face {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  height: 26px;
-  padding: 0 7px;
-  font-family: var(--sb-font-mono);
-  font-size: 13px;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 19px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--pin-color);
-  background: var(--sb-surface);
-  border: 1.5px solid var(--pin-color);
-  border-radius: 7px;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--pin-color) 35%, transparent);
+  color: var(--pin-ink);
+  background: var(--bw-surface);
+  border: 3px solid var(--pin-ink);
+  border-radius: 18px;
   transition: transform 0.15s ease;
 }
 
 .bw-pin-stem {
-  width: 2px;
-  height: 8px;
-  background: var(--pin-color);
+  width: 3px;
+  height: 9px;
+  background: var(--pin-ink);
 }
 
 .bw-pin.is-selected .bw-pin-face {
-  color: var(--sb-bg);
-  background: var(--pin-color);
+  color: var(--bw-surface);
+  background: var(--pin-ink);
   transform: scale(1.15);
 }
 
 .bw-dot {
-  width: 14px;
-  height: 14px;
-  background: #2a3340;
-  border: 2px solid var(--sb-subtle);
+  width: 16px;
+  height: 16px;
+  background: var(--bw-surface);
+  border: 3px solid var(--bw-muted);
   border-radius: 50%;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 1px 4px rgba(60, 40, 10, 0.35);
 }
 
 .bw-dot.is-selected {
-  background: var(--sb-text);
-  border-color: var(--sb-text);
+  background: var(--bw-text);
+  border-color: var(--bw-text);
   transform: scale(1.3);
 }
 
 .bw-me {
-  width: 16px;
-  height: 16px;
-  background: #4c9bff;
+  width: 18px;
+  height: 18px;
+  background: #1a6fe0;
   border: 3px solid #fff;
   border-radius: 50%;
   box-shadow:
-    0 0 0 6px rgba(76, 155, 255, 0.25),
-    0 1px 4px rgba(0, 0, 0, 0.5);
+    0 0 0 7px rgba(26, 111, 224, 0.22),
+    0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {

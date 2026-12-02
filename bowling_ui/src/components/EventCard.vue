@@ -1,126 +1,96 @@
 <template>
-  <article class="sb-card" :data-category="card.category">
-    <div class="sb-card-accent" aria-hidden="true"></div>
-    <div class="sb-card-summary">
-      <div class="sb-card-time">
-        <div class="sb-card-day">{{ card.weekday }}</div>
-        <div class="sb-card-date">{{ card.date }}</div>
-        <div class="sb-card-hour">{{ card.time }}</div>
-      </div>
-      <div class="sb-card-body">
-        <h2 class="sb-card-name">{{ card.name }}</h2>
-        <div class="sb-card-loc">{{ card.place }}</div>
-      </div>
-      <span class="sb-card-badge">{{ card.category }}</span>
+  <article class="bw-card" :data-category="card.kind">
+    <div class="bw-card-badge" aria-hidden="true">
+      <span v-if="card.badge.weekday" class="bw-card-badge-small">{{ card.badge.weekday }}</span>
+      <span class="bw-card-badge-day">{{ card.badge.day }}</span>
+      <span v-if="card.badge.month" class="bw-card-badge-small">{{ card.badge.month }}</span>
+    </div>
+    <div class="bw-card-body">
+      <h2 class="bw-card-name">{{ card.name }}</h2>
+      <p v-if="card.when" class="bw-card-when">{{ card.when }}</p>
+      <p class="bw-card-place">{{ card.place }}</p>
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import type { Event } from "@/services/apiClient";
-import { toEventCardView } from "@/utils/formatEvent";
+import type { EventCardView } from "@/utils/formatEvent";
 
-const props = defineProps<{ event: Event }>();
-
-const card = computed(() => toEventCardView(props.event));
+defineProps<{ card: EventCardView }>();
 </script>
 
 <style scoped>
-.sb-card {
-  position: relative;
-  overflow: hidden;
-  background: var(--sb-surface);
-  border: 1px solid var(--sb-border);
-  border-radius: 10px;
-}
-
-.sb-card-accent {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: var(--sb-dim);
-}
-
-.sb-card[data-category="league"] {
-  --card-color: var(--sb-accent);
-}
-
-.sb-card[data-category="tournament"] {
-  --card-color: var(--sb-alert);
-}
-
-.sb-card[data-category="league"] .sb-card-accent,
-.sb-card[data-category="tournament"] .sb-card-accent {
-  background: var(--card-color);
-  box-shadow: 0 0 8px var(--card-color);
-}
-
-.sb-card-summary {
+.bw-card {
   display: flex;
   align-items: stretch;
-  gap: 12px;
-  padding: 12px 14px;
+  overflow: hidden;
+  background: var(--bw-surface);
+  border: 2px solid var(--bw-border);
+  border-radius: 14px;
+  box-shadow: var(--bw-shadow);
 }
 
-.sb-card-time {
-  flex: 0 0 52px;
-  margin-right: 2px;
-  padding: 0 10px 0 6px;
-  border-right: 1px solid var(--sb-divider);
-  font-family: var(--sb-font-mono);
-  text-align: center;
+.bw-card[data-category="league"] {
+  --card-tint: var(--bw-league-tint);
+  --card-ink: var(--bw-league-ink);
 }
 
-.sb-card-day {
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  color: var(--sb-dim);
+.bw-card[data-category="tournament"] {
+  --card-tint: var(--bw-tournament-tint);
+  --card-ink: var(--bw-tournament-ink);
 }
 
-.sb-card-date {
-  margin: 2px 0;
+.bw-card-badge {
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 14px 0;
+  background: var(--card-tint);
+}
+
+.bw-card-badge-small {
   font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--sb-text);
+  font-weight: 600;
+  color: var(--card-ink);
 }
 
-.sb-card-hour {
-  font-size: 10px;
-  color: var(--sb-subtle);
+.bw-card-badge-day {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--bw-text);
 }
 
-.sb-card-body {
+.bw-card-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
 }
 
-.sb-card-name {
-  margin: 0 0 4px;
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.3;
+.bw-card-body p {
+  margin: 0;
 }
 
-.sb-card-loc {
-  font-size: 11.5px;
-  color: var(--sb-subtle);
+.bw-card-name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
-.sb-card-badge {
-  align-self: flex-start;
-  margin-top: 1px;
-  padding: 4px 7px;
-  border-radius: 5px;
-  font-family: var(--sb-font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  color: var(--card-color, var(--sb-subtle));
-  background: color-mix(in srgb, var(--card-color, var(--sb-subtle)) 14%, transparent);
+.bw-card-when {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.bw-card-place {
+  font-size: 18px;
+  color: var(--bw-muted);
 }
 </style>

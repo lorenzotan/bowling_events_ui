@@ -23,11 +23,12 @@ const tournament = makeEvent({ id: 2, category: "Tournament", location_id: 2 });
 const elsewhere = makeEvent({ id: 3, location_id: 3 });
 
 describe("filterByCategory", () => {
-  test("keeps matching categories, ignoring case", () => {
+  test("keeps the chosen kind, ignoring case", () => {
     const events = [league, tournament];
 
-    expect(filterByCategory(events, new Set(["tournament"]))).toEqual([tournament]);
-    expect(filterByCategory(events, new Set(["league", "tournament"]))).toEqual(events);
+    expect(filterByCategory(events, "tournament")).toEqual([tournament]);
+    expect(filterByCategory(events, "league")).toEqual([league]);
+    expect(filterByCategory(events, "all")).toEqual(events);
   });
 });
 

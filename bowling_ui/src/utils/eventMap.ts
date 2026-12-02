@@ -1,11 +1,8 @@
 import type { Event, Location } from "@/services/apiClient";
+import type { EventKind } from "@/utils/formatEvent";
 
-export type EventCategory = "league" | "tournament";
-
-export const EVENT_CATEGORIES: readonly EventCategory[] = [
-  "league",
-  "tournament",
-];
+/** Which event types to show: everything, or just one kind. */
+export type EventFilter = "all" | EventKind;
 
 /** A location that has been placed on the map. */
 export type MappedLocation = Location & { latitude: number; longitude: number };
@@ -43,14 +40,10 @@ function isMapped(location: Location): location is MappedLocation {
   return location.latitude !== null && location.longitude !== null;
 }
 
-/** Events whose category is one of `categories`, keeping their order. */
-export function filterByCategory(
-  events: Event[],
-  categories: ReadonlySet<EventCategory>,
-): Event[] {
-  return events.filter((event) =>
-    categories.has(event.category.toLowerCase() as EventCategory),
-  );
+/** Events of the kind `filter` picks, keeping their order. */
+export function filterByCategory(events: Event[], filter: EventFilter): Event[] {
+  if (filter === "all") return events;
+  return events.filter((event) => event.category.toLowerCase() === filter);
 }
 
 /**

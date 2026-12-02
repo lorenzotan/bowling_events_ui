@@ -7,7 +7,6 @@ import {
 } from "@/services/apiClient";
 import {
   ANY_DATE,
-  EVENT_CATEGORIES,
   buildHouses,
   eventsAtHouses,
   filterByCategory,
@@ -15,9 +14,10 @@ import {
   isDateRangeSet,
   isInBounds,
   type DateRange,
-  type EventCategory,
+  type EventFilter,
   type MapBounds,
 } from "@/utils/eventMap";
+import { byStartDate, toEventCardView } from "@/utils/formatEvent";
 
 export type LoadStatus = "loading" | "error" | "ready";
 
@@ -26,13 +26,13 @@ export type LoadStatus = "loading" | "error" | "ready";
  * start-date filters, the visible map area and the selected house.
  *
  * The sheet lists the selected house's events, or else every event at
- * a house inside the visible map area.
+ * a house inside the visible map area, as cards ordered by start date.
  */
 export function useEventMap() {
   const locations = shallowRef<Location[]>([]);
   const events = shallowRef<Event[]>([]);
   const status = ref<LoadStatus>("loading");
-  const categories = ref<ReadonlySet<EventCategory>>(new Set(EVENT_CATEGORIES));
+  const filter = ref<EventFilter>("all");
   const dateRange = ref<DateRange>(ANY_DATE);
   const bounds = ref<MapBounds | null>(null);
   const selectedHouseId = ref<number | null>(null);
@@ -52,7 +52,7 @@ export function useEventMap() {
 
   const filteredEvents = computed(() =>
     filterByStartDate(
-      filterByCategory(events.value, categories.value),
+      filterByCategory(events.value, filter.value),
       dateRange.value,
     ),
   );
@@ -68,37 +68,21 @@ export function useEventMap() {
       houses.value.find((h) => h.location.id === selectedHouseId.value) ??
       null,
   );
-  const listedEvents = computed(() =>
-    selectedHouse.value
+  const cards = computed(() =>
+    (selectedHouse.value
       ? selectedHouse.value.events
-      : eventsAtHouses(filteredEvents.value, housesInView.value),
+      : eventsAtHouses(filteredEvents.value, housesInView.value)
+    )
+      .map(toEventCardView)
+      .sort(byStartDate),
   );
-  /** How many filters (type, date) are narrowing the events. */
-  const activeFilterCount = computed(
-    () =>
-      Number(categories.value.size < EVENT_CATEGORIES.length) +
-      Number(isDateRangeSet(dateRange.value)),
+  /** Whether the type or date filter is hiding some events. */
+  const isFiltered = computed(
+    () => filter.value !== "all" || isDateRangeSet(dateRange.value),
   );
-
-  /** Turn a category on or off; at least one always stays on. */
-  function toggleCategory(category: EventCategory): void {
-    const next = new Set(categories.value);
-    if (next.has(category)) {
-      if (next.size === 1) return;
-      next.delete(category);
-    } else {
-      next.add(category);
-    }
-    categories.value = next;
-  }
 
   function setDateRange(range: DateRange): void {
     dateRange.value = range;
-  }
-
-  function resetFilters(): void {
-    categories.value = new Set(EVENT_CATEGORIES);
-    dateRange.value = ANY_DATE;
   }
 
   function selectHouse(id: number | null): void {
@@ -112,17 +96,14 @@ export function useEventMap() {
   return {
     status,
     load,
-    categories,
+    filter,
     dateRange,
-    activeFilterCount,
-    toggleCategory,
     setDateRange,
-    resetFilters,
+    isFiltered,
     houses,
-    housesInView,
     selectedHouse,
     selectHouse,
-    listedEvents,
+    cards,
     setBounds,
   };
 }

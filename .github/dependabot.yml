@@ -8,6 +8,21 @@ updates:
     directory: /bowling_ui
     schedule:
       interval: weekly
+    # Packages in each group share peer-dependency ranges, so bumping one
+    # alone fails `npm ci` with ERESOLVE. Update each family in one PR.
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
+      ionic:
+        patterns: ["@ionic/*", "ionicons"]
+      eslint:
+        patterns:
+          - "eslint"
+          - "eslint-plugin-*"
+          - "@vue/eslint-config-*"
+          - "@typescript-eslint/*"
+      vite:
+        patterns: ["vite", "@vitejs/*", "vitest"]
   - package-ecosystem: docker
     directory: /
     schedule:

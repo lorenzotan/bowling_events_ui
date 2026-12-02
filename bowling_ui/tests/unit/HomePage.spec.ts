@@ -2,7 +2,6 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import HomePage from "@/views/HomePage.vue";
 import HouseMap from "@/components/HouseMap.vue";
-import EventFilters from "@/components/EventFilters.vue";
 import { getEvents, getLocations } from "@/services/apiClient";
 import { makeEvent, makeLocation } from "../fixtures/events";
 
@@ -24,10 +23,11 @@ const WESTMINSTER = makeLocation({
   longitude: -117.99,
 });
 const EMPTY_HOUSE = makeLocation({ id: 3, name: "Quiet Lanes", latitude: 33.8, longitude: -118.0 });
+// Out of date order on purpose: the sheet sorts by start date.
 const EVENTS = [
-  makeEvent(),
-  makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
-  makeEvent({ id: 3, name: "Westminster Tuesday Trios", location_id: 2, location: WESTMINSTER }),
+  makeEvent({ id: 3, name: "Westminster Tuesday Trios", start_date: "2026-11-03", location_id: 2, location: WESTMINSTER }),
+  makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament", start_date: "2026-10-10" }),
+  makeEvent({ start_date: "2026-10-06" }),
 ];
 const AROUND_CAL_BOWL = { south: 33.8, west: -118.2, north: 33.9, east: -118.1 };
 const EVERYWHERE = { south: 33, west: -119, north: 35, east: -117 };
@@ -51,7 +51,16 @@ async function loadedPage(bounds = EVERYWHERE): Promise<VueWrapper> {
 }
 
 const cardNames = (wrapper: VueWrapper) =>
-  wrapper.findAll(".sb-card-name").map((card) => card.text());
+  wrapper.findAll(".bw-card-name").map((card) => card.text());
+
+const filterButton = (wrapper: VueWrapper, label: string) =>
+  wrapper.findAll(".bw-filter-button").find((b) => b.text() === label)!;
+
+const pinCounts = (wrapper: VueWrapper) =>
+  wrapper
+    .findComponent(HouseMap)
+    .props("houses")
+    .map((h: { events: unknown[] }) => h.events.length);
 
 describe("HomePage.vue", () => {
   beforeEach(() => {
@@ -59,12 +68,12 @@ describe("HomePage.vue", () => {
     mockedGetLocations.mockReset().mockResolvedValue([CAL_BOWL, WESTMINSTER, EMPTY_HOUSE]);
   });
 
-  test("renders the scoreboard header", () => {
+  test("renders the header", () => {
     mockedGetEvents.mockReturnValue(new Promise(() => {}));
     const wrapper = mountPage();
 
-    expect(wrapper.find(".sb-title").text()).toBe("My Bowling World");
-    expect(wrapper.find(".sb-live-text").text()).toBe("Live Event Board");
+    expect(wrapper.find(".bw-title").text()).toBe("What's coming up");
+    expect(wrapper.find(".bw-today").text()).not.toBe("");
   });
 
   test("shows a loading message while events are fetched", () => {
@@ -77,16 +86,27 @@ describe("HomePage.vue", () => {
   test("passes every mapped house to the map, including ones with no events", async () => {
     const wrapper = await loadedPage();
 
-    const houses = wrapper.findComponent(HouseMap).props("houses");
-    expect(houses.map((h: { events: unknown[] }) => h.events.length)).toEqual([2, 1, 0]);
+    expect(pinCounts(wrapper)).toEqual([2, 1, 0]);
+  });
+
+  test("lists the events on the map in date order, color-coded", async () => {
+    const wrapper = await loadedPage();
+
+    expect(cardNames(wrapper)).toEqual([
+      "Fall Classic Mixed League",
+      "Southland Scratch Open",
+      "Westminster Tuesday Trios",
+    ]);
+    expect(
+      wrapper.findAll(".bw-card").map((card) => card.attributes("data-category")),
+    ).toEqual(["league", "tournament", "league"]);
   });
 
   test("lists only events at houses inside the visible map area", async () => {
     const wrapper = await loadedPage(AROUND_CAL_BOWL);
 
     expect(cardNames(wrapper)).toEqual(["Fall Classic Mixed League", "Southland Scratch Open"]);
-    expect(wrapper.find(".sheet-count").text()).toContain("2 events in view");
-    expect(wrapper.find(".sb-live-text").text()).toBe("1 house in view");
+    expect(wrapper.find(".sheet-count").text()).toContain("2 events on the map");
   });
 
   test("selecting a house lists just its events", async () => {
@@ -108,52 +128,44 @@ describe("HomePage.vue", () => {
     wrapper.findComponent(HouseMap).vm.$emit("select", 3);
     await flushPromises();
 
-    expect(wrapper.find(".sheet-body .sb-message").text()).toContain("No events scheduled here");
+    expect(wrapper.find(".sheet-message").text()).toContain("No events are scheduled here");
   });
 
   test("the type filter narrows the list and the pin counts", async () => {
     const wrapper = await loadedPage();
 
-    wrapper.findComponent(EventFilters).vm.$emit("toggle", "league");
-    await flushPromises();
+    await filterButton(wrapper, "Tournaments").trigger("click");
 
     expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
-    const houses = wrapper.findComponent(HouseMap).props("houses");
-    expect(houses.map((h: { events: unknown[] }) => h.events.length)).toEqual([1, 0, 0]);
-    expect(wrapper.find(".sb-badge").exists()).toBe(true);
-  });
+    expect(pinCounts(wrapper)).toEqual([1, 0, 0]);
+    expect(filterButton(wrapper, "Tournaments").attributes("aria-pressed")).toBe("true");
 
-  test("the last selected type can't be turned off", async () => {
-    const wrapper = await loadedPage();
-    const filter = wrapper.findComponent(EventFilters);
-
-    filter.vm.$emit("toggle", "league");
-    filter.vm.$emit("toggle", "tournament");
-    await flushPromises();
-
-    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+    await filterButton(wrapper, "All").trigger("click");
+    expect(cardNames(wrapper)).toHaveLength(3);
   });
 
   test("the date filter keeps events starting in the range", async () => {
-    mockedGetEvents.mockResolvedValue([
-      makeEvent(),
-      makeEvent({ id: 2, name: "Holiday Doubles", category: "tournament", start_date: "2026-12-12" }),
-    ]);
     const wrapper = await loadedPage();
-    const filter = wrapper.findComponent(EventFilters);
 
-    await filter.find('input[name="from"]').setValue("2026-12-01");
-    await filter.find('input[name="to"]').setValue("2026-12-31");
-    await flushPromises();
+    await wrapper.find('input[name="from"]').setValue("2026-10-07");
+    await wrapper.find('input[name="to"]').setValue("2026-10-31");
 
-    expect(cardNames(wrapper)).toEqual(["Holiday Doubles"]);
-    expect(wrapper.find(".sb-badge").text()).toBe("1");
+    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+    expect(wrapper.find("#date-filter-toggle").text()).toContain("Oct 7 to Oct 31");
+    expect(wrapper.find("#date-filter-toggle").attributes("aria-pressed")).toBe("true");
 
-    await filter.find(".filter-clear").trigger("click");
-    await flushPromises();
+    await wrapper.find(".bw-dates-clear").trigger("click");
 
-    expect(cardNames(wrapper)).toHaveLength(2);
-    expect(wrapper.find(".sb-badge").exists()).toBe(false);
+    expect(cardNames(wrapper)).toHaveLength(3);
+    expect(wrapper.find("#date-filter-toggle").text()).toContain("Any date");
+  });
+
+  test("says so when the filters match nothing", async () => {
+    const wrapper = await loadedPage();
+
+    await wrapper.find('input[name="from"]').setValue("2027-01-01");
+
+    expect(wrapper.find(".sheet-message").text()).toContain("No events match your choices");
   });
 
   test("shows an error with a retry that refetches", async () => {
@@ -163,9 +175,9 @@ describe("HomePage.vue", () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    expect(wrapper.find('[role="alert"]').text()).toContain("Couldn't reach the event board");
+    expect(wrapper.find('[role="alert"]').text()).toContain("couldn't load the events");
 
-    await wrapper.find(".sb-retry").trigger("click");
+    await wrapper.find(".sheet-retry").trigger("click");
     await flushPromises();
 
     expect(mockedGetEvents).toHaveBeenCalledTimes(2);

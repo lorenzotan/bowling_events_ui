@@ -16,23 +16,24 @@ function visitWithData(): void {
 }
 
 describe("Event map", () => {
-  it("shows a pin per house with events and a dot for one without", () => {
+  it("shows the header and a pin per house with events", () => {
     visitWithData();
 
+    cy.contains(".bw-title", "What's coming up");
     cy.get(".bw-pin-face").should("have.length", 2).and("contain", "1");
     cy.get(".bw-dot").should("have.length", 1);
-    cy.contains(".sb-live-text", "houses in view");
   });
 
-  it("lists the events in view in the sheet", () => {
+  it("lists the events on the map by date", () => {
     visitWithData();
 
-    cy.contains(".sheet-count", "2 events in view");
-    cy.get(".sb-card")
+    cy.contains(".sheet-count", "2 events on the map");
+    cy.get(".bw-card")
       .first()
       .should("have.attr", "data-category", "league")
       .and("contain", "Fall Classic Mixed League")
-      .and("contain", "Cal Bowl · Lakewood");
+      .and("contain", "Tuesdays at 6:30 PM")
+      .and("contain", "Cal Bowl, Lakewood");
   });
 
   it("tapping a pin shows that house's events", () => {
@@ -40,18 +41,26 @@ describe("Event map", () => {
 
     cy.get(".bw-pin.is-tournament").click();
     cy.contains(".sheet-house-name", "Bowlero Fullerton");
-    cy.get(".sb-card").should("have.length", 1).and("contain", "Southland Scratch Open");
-    cy.contains("button", "In view").click();
-    cy.get(".sb-card").should("have.length", 2);
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.contains("button", "Back").click();
+    cy.get(".bw-card").should("have.length", 2);
   });
 
   it("filters by event type", () => {
     visitWithData();
 
-    cy.get("#filter-toggle").click();
-    cy.contains(".filter-type", "league").click();
-    cy.get(".sb-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.contains(".bw-filter-button", "Tournaments").click();
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
     cy.get(".bw-dot").should("have.length", 2);
+  });
+
+  it("filters by start date", () => {
+    visitWithData();
+
+    cy.get("#date-filter-toggle").click();
+    cy.get('input[name="from"]').type("2026-10-08").blur();
+    cy.get(".bw-card").should("have.length", 1).and("contain", "Southland Scratch Open");
+    cy.contains("#date-filter-toggle", "From Oct 8");
   });
 
   it("offers a retry when the API is unreachable", () => {
@@ -59,10 +68,10 @@ describe("Event map", () => {
     cy.intercept("GET", LOCATIONS_URL, { fixture: "locations.json" });
     cy.visit("/");
 
-    cy.contains('[role="alert"]', "Couldn't reach the event board");
+    cy.contains('[role="alert"]', "couldn't load the events");
     cy.intercept("GET", EVENTS_URL, { fixture: "events.json" });
-    cy.contains("button", "Retry").click();
+    cy.contains("button", "Try again").click();
 
-    cy.get(".sb-card").should("have.length.at.least", 1);
+    cy.get(".bw-card").should("have.length.at.least", 1);
   });
 });

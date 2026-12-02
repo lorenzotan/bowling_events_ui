@@ -20,34 +20,37 @@
             class="sheet-back"
             @click="emit('clear-selection')"
           >
-            ‹ In view
+            ‹ Back
           </button>
-          <span v-if="status === 'ready'" class="sheet-count">
-            <b>{{ events.length }}</b>
-            {{ events.length === 1 ? "event" : "events" }}{{ house ? "" : " in view" }}
-          </span>
-          <span v-else-if="status === 'loading'" class="sheet-note" role="status">
-            // Loading events…
-          </span>
+          <p v-if="status === 'ready'" class="sheet-count">
+            <b>{{ cards.length }}</b>
+            {{ cards.length === 1 ? "event" : "events" }}
+            {{ house ? "here" : "on the map" }}
+          </p>
+          <p v-else-if="status === 'loading'" class="sheet-note" role="status">
+            Loading events…
+          </p>
           <!-- In the header so it shows even while the sheet only peeks. -->
           <template v-else>
-            <span class="sheet-note" role="alert">// Couldn't reach the event board</span>
-            <button type="button" class="sb-retry" @click="emit('retry')">Retry</button>
+            <p class="sheet-note" role="alert">We couldn't load the events.</p>
+            <button type="button" class="sheet-retry" @click="emit('retry')">
+              Try again
+            </button>
           </template>
         </div>
         <div v-if="house" class="sheet-house">
           <h2 class="sheet-house-name">{{ house.location.name }}</h2>
-          <div class="sheet-house-address">{{ address }}</div>
+          <p class="sheet-house-address">{{ address }}</p>
         </div>
       </header>
 
       <ion-content class="sheet-body">
-        <p v-if="status === 'ready' && events.length === 0" class="sb-message">
+        <p v-if="status === 'ready' && cards.length === 0" class="sheet-message">
           {{ emptyMessage }}
         </p>
-        <ul v-else-if="status === 'ready'" class="sb-list">
-          <li v-for="event in events" :key="event.id">
-            <EventCard :event="event" />
+        <ul v-else-if="status === 'ready'" class="sheet-list">
+          <li v-for="card in cards" :key="card.id">
+            <EventCard :card="card" />
           </li>
         </ul>
       </ion-content>
@@ -59,15 +62,15 @@
 import { computed, ref } from "vue";
 import { IonContent, IonModal } from "@ionic/vue";
 import EventCard from "@/components/EventCard.vue";
-import type { Event } from "@/services/apiClient";
 import type { LoadStatus } from "@/composables/useEventMap";
 import type { House } from "@/utils/eventMap";
+import type { EventCardView } from "@/utils/formatEvent";
 
 const props = defineProps<{
-  events: Event[];
+  cards: EventCardView[];
   house: House | null;
   status: LoadStatus;
-  /** Whether a type filter is hiding some events. */
+  /** Whether the type or date filter is hiding some events. */
   isFiltered: boolean;
 }>();
 
@@ -77,7 +80,7 @@ const emit = defineEmits<{
 }>();
 
 /** Sheet heights as a fraction of the screen: peek, half, nearly full. */
-const PEEK = 0.14;
+const PEEK = 0.16;
 const HALF = 0.5;
 const FULL = 0.86;
 const BREAKPOINTS = [PEEK, HALF, FULL];
@@ -91,9 +94,11 @@ const address = computed(() => {
 });
 
 const emptyMessage = computed(() => {
-  if (props.isFiltered) return "// No events match your filters";
-  if (props.house) return "// No events scheduled here";
-  return "// No events in this area — zoom out or pan the map";
+  if (props.isFiltered) {
+    return "No events match your choices. Try All, or Any date.";
+  }
+  if (props.house) return "No events are scheduled here yet.";
+  return "No events in this part of the map. Zoom out to see more.";
 });
 
 function onBreakpointChange(event: CustomEvent<{ breakpoint: number }>): void {
@@ -111,129 +116,110 @@ defineExpose({ reveal });
 
 <style scoped>
 .event-sheet {
-  --background: var(--sb-bg);
-  --border-radius: 18px;
-  --box-shadow: 0 -14px 30px -10px rgba(0, 0, 0, 0.7);
-  --handle-background: #2e3744;
+  --background: var(--bw-bg);
+  --border-radius: 20px;
+  --box-shadow: 0 -8px 24px rgba(60, 40, 10, 0.22);
+  --handle-background: var(--bw-control-border);
 }
 
 .sheet {
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-top: 1px solid #242c38;
-  border-radius: 18px 18px 0 0;
+  color: var(--bw-text);
 }
 
 .sheet-head {
   flex: 0 0 auto;
-  padding: 20px 16px 12px;
-  border-bottom: 1px solid var(--sb-divider);
+  padding: 22px 16px 14px;
+  background: var(--bw-surface);
+  border-bottom: 2px solid var(--bw-border);
+}
+
+.sheet-head p {
+  margin: 0;
 }
 
 .sheet-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 28px;
+  gap: 12px;
+  min-height: 44px;
 }
 
 .sheet-count {
-  font-family: var(--sb-font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--sb-muted);
+  font-size: 19px;
+  font-weight: 600;
 }
 
 .sheet-count b {
-  margin-right: 2px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  color: var(--sb-accent);
+  font-weight: 800;
 }
 
 .sheet-note {
   flex: 1;
-  font-family: var(--sb-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--sb-dim);
+  font-size: 18px;
+  font-weight: 600;
 }
 
-.sheet-back {
-  padding: 5px 9px 5px 7px;
-  font-family: var(--sb-font-mono);
-  font-size: 10.5px;
+.sheet-back,
+.sheet-retry {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--sb-muted);
-  background: var(--sb-surface);
-  border: 1px solid #242c38;
-  border-radius: 7px;
+  border-radius: 22px;
   cursor: pointer;
 }
 
-.sheet-back:hover,
-.sheet-back:focus-visible {
-  color: var(--sb-accent);
-  border-color: var(--sb-accent);
+.sheet-back {
+  color: var(--bw-text);
+  background: var(--bw-surface);
+  border: 2px solid var(--bw-control-border);
+}
+
+.sheet-retry {
+  color: #ffffff;
+  background: var(--bw-league-ink);
+  border: none;
 }
 
 .sheet-house-name {
-  margin: 10px 0 3px;
-  font-size: 16px;
+  margin: 12px 0 4px;
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  line-height: 1.2;
 }
 
 .sheet-house-address {
-  font-size: 11.5px;
-  color: var(--sb-subtle);
+  font-size: 18px;
+  color: var(--bw-muted);
 }
 
 .sheet-body {
   flex: 1 1 auto;
-  --background: var(--sb-bg);
+  --background: var(--bw-bg);
 }
 
-.sb-list {
+.sheet-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   margin: 0;
-  padding: 12px 16px 24px;
+  padding: 16px 16px 32px;
   list-style: none;
 }
 
-.sb-message {
-  margin: 0;
-  padding: 36px 24px;
-  font-family: var(--sb-font-mono);
-  font-size: 12px;
-  line-height: 1.7;
-  letter-spacing: 0.05em;
+.sheet-message {
+  margin: 16px;
+  padding: 28px 20px;
+  font-size: 20px;
+  line-height: 1.4;
   text-align: center;
-  text-transform: uppercase;
-  color: var(--sb-dim);
-}
-
-.sb-retry {
-  flex: 0 0 auto;
-  padding: 7px 14px;
-  font-family: var(--sb-font-mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sb-accent);
-  background: color-mix(in srgb, var(--sb-accent) 14%, transparent);
-  border: 1px solid var(--sb-accent);
-  border-radius: 8px;
-  cursor: pointer;
+  background: var(--bw-surface);
+  border: 2px solid var(--bw-border);
+  border-radius: 14px;
 }
 </style>

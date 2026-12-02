@@ -1,16 +1,38 @@
 import type { Event } from "@/services/apiClient";
+import type { DateRange } from "@/utils/eventMap";
 
-const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const WEEKDAYS = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
+];
+const WEEKDAY_ABBR_LENGTH = 3;
 const NOON = 12;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const TWO_DAYS = 2;
 
-/** Display-ready values for a collapsed scoreboard card. */
-export interface EventCardView {
-  name: string;
-  category: string;
+export type EventKind = "league" | "tournament";
+
+/** The color-coded calendar block on the left of a card. */
+export interface CardBadge {
   weekday: string;
-  date: string;
-  time: string;
+  day: string;
+  month: string;
+}
+
+/** Display-ready values for one event card. */
+export interface EventCardView {
+  id: number;
+  kind: EventKind;
+  name: string;
+  badge: CardBadge;
+  when: string;
   place: string;
+  /** ISO start date, kept for sorting; null sorts last. */
+  start_date: string | null;
 }
 
 /** Parse a "YYYY-MM-DD" date as a local calendar date, not UTC midnight. */
@@ -23,24 +45,105 @@ function pad(value: number): string {
   return value.toString().padStart(2, "0");
 }
 
-/** "18:30:00" -> "6:30P" */
-function formatShortTime(isoTime: string): string {
+function shortWeekday(date: Date): string {
+  return WEEKDAYS[date.getDay()].slice(0, WEEKDAY_ABBR_LENGTH);
+}
+
+/** "Dec 1" */
+function shortDate(date: Date): string {
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
+/** "18:30:00" -> "6:30 PM" */
+export function formatTime(isoTime: string): string {
   const [hours, minutes] = isoTime.split(":").map(Number);
   const hour12 = hours % NOON || NOON;
-  const meridiem = hours >= NOON ? "P" : "A";
-  return `${hour12}:${pad(minutes)}${meridiem}`;
+  const meridiem = hours >= NOON ? "PM" : "AM";
+  return `${hour12}:${pad(minutes)} ${meridiem}`;
+}
+
+/** Number of calendar days an event spans, counting both ends. */
+function spanInDays(start: Date, end: Date): number {
+  return Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1;
+}
+
+function toKind(category: string): EventKind {
+  return category.toLowerCase() === "league" ? "league" : "tournament";
+}
+
+function dateBadge(start: Date | null): CardBadge {
+  if (!start) return { weekday: "", day: "TBA", month: "" };
+  return {
+    weekday: shortWeekday(start),
+    day: start.getDate().toString(),
+    month: MONTHS[start.getMonth()],
+  };
+}
+
+/** "Tuesdays" for a weekly league, from game_day or else the start date. */
+function leagueDays(event: Event, start: Date | null): string {
+  const day = event.game_day ?? (start ? WEEKDAYS[start.getDay()] : "");
+  return day ? `${day}s` : "Weekly";
+}
+
+/** "Saturday", "Sat and Sun", or "Fri to Sun" for a tournament. */
+function tournamentDays(start: Date | null, end: Date | null): string {
+  if (!start) return "";
+  const days = end ? spanInDays(start, end) : 1;
+  if (!end || days <= 1) return WEEKDAYS[start.getDay()];
+  const joiner = days === TWO_DAYS ? "and" : "to";
+  return `${shortWeekday(start)} ${joiner} ${shortWeekday(end)}`;
+}
+
+/** Join the day phrase and time: "Tuesdays at 6:30 PM". */
+function joinWhen(days: string, time: string): string {
+  if (days && time) return `${days} at ${time}`;
+  return days || time;
 }
 
 export function toEventCardView(event: Event): EventCardView {
+  const kind = toKind(event.category);
   const start = event.start_date ? parseIsoDate(event.start_date) : null;
+  const end = event.end_date ? parseIsoDate(event.end_date) : null;
+  const time = event.game_time ? formatTime(event.game_time) : "";
+  const days =
+    kind === "league" ? leagueDays(event, start) : tournamentDays(start, end);
   const location = event.location;
 
   return {
+    id: event.id,
+    kind,
     name: event.name,
-    category: event.category.toLowerCase(),
-    weekday: start ? WEEKDAYS[start.getDay()] : "",
-    date: start ? `${pad(start.getMonth() + 1)}.${pad(start.getDate())}` : "TBA",
-    time: event.game_time ? formatShortTime(event.game_time) : "",
-    place: location ? `${location.name} · ${location.city}` : "Location TBA",
+    badge: dateBadge(start),
+    when: joinWhen(days, time),
+    place: location ? `${location.name}, ${location.city}` : "Location TBA",
+    start_date: event.start_date,
   };
+}
+
+/** Order cards by start date, earliest first; undated cards go last. */
+export function byStartDate(a: EventCardView, b: EventCardView): number {
+  if (a.start_date === b.start_date) return 0;
+  if (a.start_date === null) return 1;
+  if (b.start_date === null) return -1;
+  return a.start_date < b.start_date ? -1 : 1;
+}
+
+/** Today's date for the page header, e.g. "Monday, November 30". */
+export function formatToday(today: Date = new Date()): string {
+  return today.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+/** "Dec 1 to Dec 31", "From Dec 1", "Until Dec 31", or "Any date". */
+export function formatDateRange(range: DateRange): string {
+  const from = range.from ? shortDate(parseIsoDate(range.from)) : "";
+  const to = range.to ? shortDate(parseIsoDate(range.to)) : "";
+  if (from && to) return `${from} to ${to}`;
+  if (from) return `From ${from}`;
+  if (to) return `Until ${to}`;
+  return "Any date";
 }
