@@ -6,11 +6,15 @@ import {
   type Location,
 } from "@/services/apiClient";
 import {
+  ANY_DATE,
   EVENT_CATEGORIES,
   buildHouses,
   eventsAtHouses,
   filterByCategory,
+  filterByStartDate,
+  isDateRangeSet,
   isInBounds,
+  type DateRange,
   type EventCategory,
   type MapBounds,
 } from "@/utils/eventMap";
@@ -18,8 +22,8 @@ import {
 export type LoadStatus = "loading" | "error" | "ready";
 
 /**
- * State for the event map: fetched houses and events, the type filter,
- * the visible map area and the selected house.
+ * State for the event map: fetched houses and events, the type and
+ * start-date filters, the visible map area and the selected house.
  *
  * The sheet lists the selected house's events, or else every event at
  * a house inside the visible map area.
@@ -29,6 +33,7 @@ export function useEventMap() {
   const events = shallowRef<Event[]>([]);
   const status = ref<LoadStatus>("loading");
   const categories = ref<ReadonlySet<EventCategory>>(new Set(EVENT_CATEGORIES));
+  const dateRange = ref<DateRange>(ANY_DATE);
   const bounds = ref<MapBounds | null>(null);
   const selectedHouseId = ref<number | null>(null);
 
@@ -46,7 +51,10 @@ export function useEventMap() {
   }
 
   const filteredEvents = computed(() =>
-    filterByCategory(events.value, categories.value),
+    filterByStartDate(
+      filterByCategory(events.value, categories.value),
+      dateRange.value,
+    ),
   );
   const houses = computed(() =>
     buildHouses(locations.value, filteredEvents.value),
@@ -65,8 +73,11 @@ export function useEventMap() {
       ? selectedHouse.value.events
       : eventsAtHouses(filteredEvents.value, housesInView.value),
   );
-  const isFiltered = computed(
-    () => categories.value.size < EVENT_CATEGORIES.length,
+  /** How many filters (type, date) are narrowing the events. */
+  const activeFilterCount = computed(
+    () =>
+      Number(categories.value.size < EVENT_CATEGORIES.length) +
+      Number(isDateRangeSet(dateRange.value)),
   );
 
   /** Turn a category on or off; at least one always stays on. */
@@ -81,8 +92,13 @@ export function useEventMap() {
     categories.value = next;
   }
 
+  function setDateRange(range: DateRange): void {
+    dateRange.value = range;
+  }
+
   function resetFilters(): void {
     categories.value = new Set(EVENT_CATEGORIES);
+    dateRange.value = ANY_DATE;
   }
 
   function selectHouse(id: number | null): void {
@@ -97,8 +113,10 @@ export function useEventMap() {
     status,
     load,
     categories,
-    isFiltered,
+    dateRange,
+    activeFilterCount,
     toggleCategory,
+    setDateRange,
     resetFilters,
     houses,
     housesInView,

@@ -18,6 +18,29 @@
         {{ category }}
       </button>
     </div>
+    <div class="filter-label">Starts between</div>
+    <div class="filter-dates">
+      <label class="filter-date">
+        <span class="filter-date-label">From</span>
+        <input
+          type="date"
+          name="from"
+          :value="dateRange.from ?? ''"
+          :max="dateRange.to ?? undefined"
+          @change="onDateChange('from', $event)"
+        />
+      </label>
+      <label class="filter-date">
+        <span class="filter-date-label">To</span>
+        <input
+          type="date"
+          name="to"
+          :value="dateRange.to ?? ''"
+          :min="dateRange.from ?? undefined"
+          @change="onDateChange('to', $event)"
+        />
+      </label>
+    </div>
     <p class="filter-note">// Location = visible map area</p>
     <button type="button" class="filter-clear" @click="emit('reset')">
       Clear All
@@ -26,14 +49,28 @@
 </template>
 
 <script setup lang="ts">
-import { EVENT_CATEGORIES, type EventCategory } from "@/utils/eventMap";
+import {
+  EVENT_CATEGORIES,
+  type DateRange,
+  type EventCategory,
+} from "@/utils/eventMap";
 
-defineProps<{ selected: ReadonlySet<EventCategory> }>();
+const props = defineProps<{
+  selected: ReadonlySet<EventCategory>;
+  dateRange: DateRange;
+}>();
 
 const emit = defineEmits<{
   toggle: [category: EventCategory];
+  "change-dates": [range: DateRange];
   reset: [];
 }>();
+
+/** A cleared date input gives "", which means that side is open. */
+function onDateChange(end: keyof DateRange, event: Event): void {
+  const value = (event.target as HTMLInputElement).value || null;
+  emit("change-dates", { ...props.dateRange, [end]: value });
+}
 </script>
 
 <style scoped>
@@ -92,6 +129,45 @@ const emit = defineEmits<{
   color: var(--type-color);
   background: color-mix(in srgb, var(--type-color) 14%, transparent);
   border-color: var(--type-color);
+}
+
+.filter-dates {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-date {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.filter-date-label {
+  font-family: var(--sb-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sb-subtle);
+}
+
+.filter-date input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px;
+  font-family: var(--sb-font-mono);
+  font-size: 12px;
+  color: var(--sb-text);
+  color-scheme: dark;
+  background: var(--sb-surface);
+  border: 1px solid #242c38;
+  border-radius: 8px;
+}
+
+.filter-date input:focus-visible {
+  outline: none;
+  border-color: var(--sb-accent);
 }
 
 .filter-note {

@@ -19,7 +19,11 @@
           >
             <polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5 3 4" />
           </svg>
-          <span v-if="isFiltered" class="sb-badge" aria-label="1 filter on">1</span>
+          <span
+            v-if="activeFilterCount > 0"
+            class="sb-badge"
+            :aria-label="`${activeFilterCount} ${activeFilterCount === 1 ? 'filter' : 'filters'} on`"
+          >{{ activeFilterCount }}</span>
         </button>
       </template>
     </ScoreboardHeader>
@@ -33,9 +37,11 @@
         @bounds-change="setBounds"
       />
       <ion-popover trigger="filter-toggle" class="filter-popover">
-        <CategoryFilter
+        <EventFilters
           :selected="categories"
+          :date-range="dateRange"
           @toggle="toggleCategory"
+          @change-dates="setDateRange"
           @reset="resetFilters"
         />
       </ion-popover>
@@ -46,7 +52,7 @@
       :events="listedEvents"
       :house="selectedHouse"
       :status="status"
-      :is-filtered="isFiltered"
+      :is-filtered="activeFilterCount > 0"
       @clear-selection="selectHouse(null)"
       @retry="load"
     />
@@ -56,7 +62,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { IonContent, IonPage, IonPopover } from "@ionic/vue";
-import CategoryFilter from "@/components/CategoryFilter.vue";
+import EventFilters from "@/components/EventFilters.vue";
 import EventSheet from "@/components/EventSheet.vue";
 import HouseMap from "@/components/HouseMap.vue";
 import ScoreboardHeader from "@/components/ScoreboardHeader.vue";
@@ -66,8 +72,10 @@ const {
   status,
   load,
   categories,
-  isFiltered,
+  dateRange,
+  activeFilterCount,
   toggleCategory,
+  setDateRange,
   resetFilters,
   houses,
   housesInView,

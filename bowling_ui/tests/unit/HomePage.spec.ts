@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import HomePage from "@/views/HomePage.vue";
 import HouseMap from "@/components/HouseMap.vue";
-import CategoryFilter from "@/components/CategoryFilter.vue";
+import EventFilters from "@/components/EventFilters.vue";
 import { getEvents, getLocations } from "@/services/apiClient";
 import { makeEvent, makeLocation } from "../fixtures/events";
 
@@ -114,7 +114,7 @@ describe("HomePage.vue", () => {
   test("the type filter narrows the list and the pin counts", async () => {
     const wrapper = await loadedPage();
 
-    wrapper.findComponent(CategoryFilter).vm.$emit("toggle", "league");
+    wrapper.findComponent(EventFilters).vm.$emit("toggle", "league");
     await flushPromises();
 
     expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
@@ -125,13 +125,35 @@ describe("HomePage.vue", () => {
 
   test("the last selected type can't be turned off", async () => {
     const wrapper = await loadedPage();
-    const filter = wrapper.findComponent(CategoryFilter);
+    const filter = wrapper.findComponent(EventFilters);
 
     filter.vm.$emit("toggle", "league");
     filter.vm.$emit("toggle", "tournament");
     await flushPromises();
 
     expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+  });
+
+  test("the date filter keeps events starting in the range", async () => {
+    mockedGetEvents.mockResolvedValue([
+      makeEvent(),
+      makeEvent({ id: 2, name: "Holiday Doubles", category: "tournament", start_date: "2026-12-12" }),
+    ]);
+    const wrapper = await loadedPage();
+    const filter = wrapper.findComponent(EventFilters);
+
+    await filter.find('input[name="from"]').setValue("2026-12-01");
+    await filter.find('input[name="to"]').setValue("2026-12-31");
+    await flushPromises();
+
+    expect(cardNames(wrapper)).toEqual(["Holiday Doubles"]);
+    expect(wrapper.find(".sb-badge").text()).toBe("1");
+
+    await filter.find(".filter-clear").trigger("click");
+    await flushPromises();
+
+    expect(cardNames(wrapper)).toHaveLength(2);
+    expect(wrapper.find(".sb-badge").exists()).toBe(false);
   });
 
   test("shows an error with a retry that refetches", async () => {

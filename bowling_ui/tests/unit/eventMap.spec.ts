@@ -3,6 +3,7 @@ import {
   buildHouses,
   eventsAtHouses,
   filterByCategory,
+  filterByStartDate,
   isInBounds,
   type MappedLocation,
 } from "@/utils/eventMap";
@@ -27,6 +28,33 @@ describe("filterByCategory", () => {
 
     expect(filterByCategory(events, new Set(["tournament"]))).toEqual([tournament]);
     expect(filterByCategory(events, new Set(["league", "tournament"]))).toEqual(events);
+  });
+});
+
+describe("filterByStartDate", () => {
+  const october = makeEvent({ id: 1, start_date: "2026-10-06" });
+  const november = makeEvent({ id: 2, start_date: "2026-11-14" });
+  const undated = makeEvent({ id: 3, start_date: null });
+  const all = [october, november, undated];
+
+  test("keeps every event when no range is set", () => {
+    expect(filterByStartDate(all, { from: null, to: null })).toEqual(all);
+  });
+
+  test("includes events starting on either end of the range", () => {
+    const range = { from: "2026-10-06", to: "2026-11-14" };
+    expect(filterByStartDate(all, range)).toEqual([october, november]);
+  });
+
+  test("leaves an open end unbounded", () => {
+    expect(filterByStartDate(all, { from: "2026-11-01", to: null })).toEqual([november]);
+    expect(filterByStartDate(all, { from: null, to: "2026-11-01" })).toEqual([october]);
+  });
+
+  test("matches a season-long league only by its start date", () => {
+    // The fixture league runs 2026-10-06 to 2027-03-30.
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    expect(filterByStartDate([makeEvent()], range)).toEqual([]);
   });
 });
 

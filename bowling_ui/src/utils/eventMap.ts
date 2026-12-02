@@ -24,6 +24,21 @@ export interface MapBounds {
   east: number;
 }
 
+/**
+ * A start-date range as "YYYY-MM-DD" strings, both ends inclusive.
+ * A null end leaves that side open.
+ */
+export interface DateRange {
+  from: string | null;
+  to: string | null;
+}
+
+export const ANY_DATE: DateRange = { from: null, to: null };
+
+export function isDateRangeSet(range: DateRange): boolean {
+  return range.from !== null || range.to !== null;
+}
+
 function isMapped(location: Location): location is MappedLocation {
   return location.latitude !== null && location.longitude !== null;
 }
@@ -35,6 +50,22 @@ export function filterByCategory(
 ): Event[] {
   return events.filter((event) =>
     categories.has(event.category.toLowerCase() as EventCategory),
+  );
+}
+
+/**
+ * Events whose start date falls within `range`, keeping their order.
+ * Only the start date counts: a season-long league matches only if it
+ * starts in the range. Once a range is set, undated events are dropped.
+ */
+export function filterByStartDate(events: Event[], range: DateRange): Event[] {
+  if (!isDateRangeSet(range)) return events;
+  // ISO dates compare correctly as strings.
+  return events.filter(
+    ({ start_date: start }) =>
+      start !== null &&
+      (range.from === null || start >= range.from) &&
+      (range.to === null || start <= range.to),
   );
 }
 
