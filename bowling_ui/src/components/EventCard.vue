@@ -10,6 +10,7 @@
       <p v-if="card.when" class="bw-card-when">{{ card.when }}</p>
       <p class="bw-card-place">{{ card.place }}</p>
     </div>
+    <span class="bw-card-more" aria-hidden="true">›</span>
   </article>
 </template>
 
@@ -28,6 +29,12 @@ defineProps<{ card: EventCardView }>();
   border: 2px solid var(--bw-border);
   border-radius: 14px;
   box-shadow: var(--bw-shadow);
+  cursor: pointer;
+}
+
+.bw-card:focus-visible {
+  outline: 3px solid var(--card-ink);
+  outline-offset: 2px;
 }
 
 .bw-card[data-category="league"] {
@@ -87,6 +94,15 @@ defineProps<{ card: EventCardView }>();
 .bw-card-when {
   font-size: 19px;
   font-weight: 600;
+}
+
+.bw-card-more {
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 4px;
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--bw-muted);
 }
 
 .bw-card-place {

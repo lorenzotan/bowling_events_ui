@@ -46,6 +46,26 @@ describe("Event map", () => {
     cy.get(".bw-card").should("have.length", 2);
   });
 
+  it("tapping a card shows the event's details", () => {
+    visitWithData();
+
+    // Tapping a pin raises the sheet from its peek height.
+    cy.get(".bw-pin:not(.is-tournament)").click();
+    cy.contains(".bw-card", "Fall Classic Mixed League").click();
+    cy.contains(".bw-details-name", "Fall Classic Mixed League");
+    cy.contains(".bw-details-label", "Casual league");
+    cy.contains(".bw-details-dates", "Oct 6, 2026 to Mar 30, 2027");
+    cy.contains("a", "Sign up")
+      .should("have.attr", "href", "https://forms.example.com/join")
+      .and("have.attr", "target", "_blank");
+    cy.contains("a", "Directions")
+      .should("have.attr", "href")
+      .and("include", "maps.apple.com");
+    cy.contains("button", "Back").click();
+    cy.contains(".sheet-house-name", "Cal Bowl");
+    cy.get(".bw-card").should("have.length", 1);
+  });
+
   it("filters by event type", () => {
     visitWithData();
 

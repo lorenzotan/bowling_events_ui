@@ -17,7 +17,11 @@ import {
   type EventFilter,
   type MapBounds,
 } from "@/utils/eventMap";
-import { byStartDate, toEventCardView } from "@/utils/formatEvent";
+import {
+  byStartDate,
+  toEventCardView,
+  toEventDetailView,
+} from "@/utils/formatEvent";
 
 export type LoadStatus = "loading" | "error" | "ready";
 
@@ -27,6 +31,7 @@ export type LoadStatus = "loading" | "error" | "ready";
  *
  * The sheet lists the selected house's events, or else every event at
  * a house inside the visible map area, as cards ordered by start date.
+ * Selecting one of those events shows its details instead.
  */
 export function useEventMap() {
   const locations = shallowRef<Location[]>([]);
@@ -36,6 +41,7 @@ export function useEventMap() {
   const dateRange = ref<DateRange>(ANY_DATE);
   const bounds = ref<MapBounds | null>(null);
   const selectedHouseId = ref<number | null>(null);
+  const selectedEventId = ref<number | null>(null);
 
   async function load(): Promise<void> {
     status.value = "loading";
@@ -76,6 +82,10 @@ export function useEventMap() {
       .map(toEventCardView)
       .sort(byStartDate),
   );
+  const eventDetail = computed(() => {
+    const event = events.value.find((e) => e.id === selectedEventId.value);
+    return event ? toEventDetailView(event) : null;
+  });
   /** Whether the type or date filter is hiding some events. */
   const isFiltered = computed(
     () => filter.value !== "all" || isDateRangeSet(dateRange.value),
@@ -87,6 +97,11 @@ export function useEventMap() {
 
   function selectHouse(id: number | null): void {
     selectedHouseId.value = id;
+    selectedEventId.value = null;
+  }
+
+  function selectEvent(id: number | null): void {
+    selectedEventId.value = id;
   }
 
   function setBounds(area: MapBounds): void {
@@ -104,6 +119,8 @@ export function useEventMap() {
     selectedHouse,
     selectHouse,
     cards,
+    eventDetail,
+    selectEvent,
     setBounds,
   };
 }

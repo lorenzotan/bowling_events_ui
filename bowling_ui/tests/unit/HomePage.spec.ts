@@ -27,7 +27,12 @@ const EMPTY_HOUSE = makeLocation({ id: 3, name: "Quiet Lanes", latitude: 33.8, l
 const EVENTS = [
   makeEvent({ id: 3, name: "Westminster Tuesday Trios", start_date: "2026-11-03", location_id: 2, location: WESTMINSTER }),
   makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament", start_date: "2026-10-10" }),
-  makeEvent({ start_date: "2026-10-06" }),
+  makeEvent({
+    start_date: "2026-10-06",
+    subcategory: "casual",
+    description: "A friendly mixed league.",
+    registration_url: "https://forms.example.com/join",
+  }),
 ];
 const AROUND_CAL_BOWL = { south: 33.8, west: -118.2, north: 33.9, east: -118.1 };
 const EVERYWHERE = { south: 33, west: -119, north: 35, east: -117 };
@@ -37,7 +42,12 @@ const passthrough = { template: "<div><slot /></div>" };
 function mountPage(): VueWrapper {
   return mount(HomePage, {
     global: {
-      stubs: { HouseMap: true, IonModal: passthrough, IonPopover: passthrough },
+      stubs: {
+        HouseMap: true,
+        IonContent: passthrough,
+        IonModal: passthrough,
+        IonPopover: passthrough,
+      },
     },
   });
 }
@@ -120,6 +130,47 @@ describe("HomePage.vue", () => {
 
     await wrapper.find(".sheet-back").trigger("click");
     expect(cardNames(wrapper)).toHaveLength(3);
+  });
+
+  test("tapping a card shows its details, and Back returns to the list", async () => {
+    const wrapper = await loadedPage();
+
+    await wrapper.findAll(".bw-card")[0].trigger("click");
+
+    expect(wrapper.find(".bw-details-name").text()).toBe("Fall Classic Mixed League");
+    expect(wrapper.find(".bw-details-label").text()).toBe("Casual league");
+    expect(wrapper.find(".bw-details-description").text()).toBe("A friendly mixed league.");
+    const signUp = wrapper.find("a.bw-details-button.is-primary");
+    expect(signUp.text()).toBe("Sign up");
+    expect(signUp.attributes("href")).toBe("https://forms.example.com/join");
+    expect(signUp.attributes("target")).toBe("_blank");
+    expect(cardNames(wrapper)).toEqual([]);
+
+    await wrapper.find(".sheet-back").trigger("click");
+
+    expect(wrapper.find(".bw-details").exists()).toBe(false);
+    expect(cardNames(wrapper)).toHaveLength(3);
+  });
+
+  test("an event without a sign-up link says to ask at the house", async () => {
+    const wrapper = await loadedPage();
+
+    await wrapper.findAll(".bw-card")[1].trigger("keydown", { key: "Enter" });
+
+    expect(wrapper.find(".bw-details-name").text()).toBe("Southland Scratch Open");
+    expect(wrapper.find(".is-primary").exists()).toBe(false);
+    expect(wrapper.find(".bw-details-note").text()).toContain("ask at the front desk");
+  });
+
+  test("selecting a house closes the open details", async () => {
+    const wrapper = await loadedPage();
+    await wrapper.findAll(".bw-card")[0].trigger("click");
+
+    wrapper.findComponent(HouseMap).vm.$emit("select", 2);
+    await flushPromises();
+
+    expect(wrapper.find(".bw-details").exists()).toBe(false);
+    expect(cardNames(wrapper)).toEqual(["Westminster Tuesday Trios"]);
   });
 
   test("a house with no events says so", async () => {
