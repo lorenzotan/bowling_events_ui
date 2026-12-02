@@ -10,18 +10,39 @@ vi.mock("@/services/apiClient", () => ({
 
 const mockedGetEvents = vi.mocked(getEvents);
 
+const league = makeEvent({ id: 1, start_date: "2026-10-06" });
+const tournament = makeEvent({
+  id: 2,
+  name: "Southland Scratch Open",
+  category: "tournament",
+  start_date: "2026-10-10",
+});
+const laterLeague = makeEvent({
+  id: 3,
+  name: "Senior Sunday League",
+  start_date: "2026-11-01",
+});
+
+async function mountWith(events = [laterLeague, tournament, league]) {
+  mockedGetEvents.mockResolvedValue(events);
+  const wrapper = mount(HomePage);
+  await flushPromises();
+  return wrapper;
+}
+
+const cardNames = (wrapper: Awaited<ReturnType<typeof mountWith>>) =>
+  wrapper.findAll(".bw-card-name").map((name) => name.text());
+
 describe("HomePage.vue", () => {
   beforeEach(() => {
     mockedGetEvents.mockReset();
   });
 
-  test("renders the scoreboard header and live indicator", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("renders the header", async () => {
+    const wrapper = await mountWith([]);
 
-    expect(wrapper.find(".sb-title").text()).toBe("My Bowling World");
-    expect(wrapper.find(".sb-live-text").text()).toBe("Live Event Board");
+    expect(wrapper.find(".bw-title").text()).toBe("What's coming up");
+    expect(wrapper.find(".bw-today").text()).not.toBe("");
   });
 
   test("shows a loading message while events are fetched", () => {
@@ -31,29 +52,54 @@ describe("HomePage.vue", () => {
     expect(wrapper.find('[role="status"]').text()).toContain("Loading events");
   });
 
-  test("renders one card per event", async () => {
-    mockedGetEvents.mockResolvedValue([
-      makeEvent(),
-      makeEvent({ id: 2, name: "Southland Scratch Open", category: "tournament" }),
-    ]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+  test("lists every event in date order, color-coded by category", async () => {
+    const wrapper = await mountWith();
 
-    const cards = wrapper.findAll(".sb-card");
-    expect(cards).toHaveLength(2);
-    expect(cards[0].find(".sb-card-name").text()).toBe(
+    expect(cardNames(wrapper)).toEqual([
       "Fall Classic Mixed League",
-    );
-    expect(cards[1].attributes("data-category")).toBe("tournament");
+      "Southland Scratch Open",
+      "Senior Sunday League",
+    ]);
+    expect(
+      wrapper.findAll(".bw-card").map((card) => card.attributes("data-category")),
+    ).toEqual(["league", "tournament", "league"]);
+  });
+
+  test("filters to leagues or tournaments", async () => {
+    const wrapper = await mountWith();
+    const button = (label: string) =>
+      wrapper.findAll(".bw-filter-button").find((b) => b.text() === label)!;
+
+    await button("Tournaments").trigger("click");
+    expect(cardNames(wrapper)).toEqual(["Southland Scratch Open"]);
+    expect(button("Tournaments").attributes("aria-pressed")).toBe("true");
+
+    await button("Leagues").trigger("click");
+    expect(cardNames(wrapper)).toEqual([
+      "Fall Classic Mixed League",
+      "Senior Sunday League",
+    ]);
+
+    await button("All").trigger("click");
+    expect(cardNames(wrapper)).toHaveLength(3);
+  });
+
+  test("says so when a filter matches nothing", async () => {
+    const wrapper = await mountWith([league]);
+
+    const tournaments = wrapper
+      .findAll(".bw-filter-button")
+      .find((b) => b.text() === "Tournaments")!;
+    await tournaments.trigger("click");
+
+    expect(wrapper.find(".bw-message").text()).toContain("No tournaments");
   });
 
   test("shows an empty message when there are no events", async () => {
-    mockedGetEvents.mockResolvedValue([]);
-    const wrapper = mount(HomePage);
-    await flushPromises();
+    const wrapper = await mountWith([]);
 
-    expect(wrapper.find(".sb-message").text()).toContain("No events scheduled");
-    expect(wrapper.find(".sb-card").exists()).toBe(false);
+    expect(wrapper.find(".bw-message").text()).toContain("No events");
+    expect(wrapper.find(".bw-card").exists()).toBe(false);
   });
 
   test("shows an error with a retry that refetches", async () => {
@@ -64,13 +110,13 @@ describe("HomePage.vue", () => {
     await flushPromises();
 
     expect(wrapper.find('[role="alert"]').text()).toContain(
-      "Couldn't reach the event board",
+      "couldn't load the events",
     );
 
-    await wrapper.find(".sb-retry").trigger("click");
+    await wrapper.find(".bw-retry").trigger("click");
     await flushPromises();
 
     expect(mockedGetEvents).toHaveBeenCalledTimes(2);
-    expect(wrapper.findAll(".sb-card")).toHaveLength(1);
+    expect(wrapper.findAll(".bw-card")).toHaveLength(1);
   });
 });
