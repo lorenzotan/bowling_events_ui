@@ -1,7 +1,11 @@
 import axios from "axios";
 
+/**
+ * Set VITE_API_BASE_URL at build time (e.g. in .env.local) to point the
+ * app at another API. A phone can't reach the dev machine's "localhost".
+ */
 const api = axios.create({
-  baseURL: "http://localhost:8000/api/v1",
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1",
 });
 
 export interface Location {

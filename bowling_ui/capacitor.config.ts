@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'io.ionic.starter',
-  appName: 'bowling_ui',
+  appId: 'com.bowlingworld.app',
+  appName: 'My Bowling World',
   webDir: 'dist'
 };
 

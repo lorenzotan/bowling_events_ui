@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { Geolocation, type Position } from "@capacitor/geolocation";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { House, MapBounds } from "@/utils/eventMap";
@@ -148,7 +149,7 @@ function fitHouses(): void {
   map.fitBounds(L.latLngBounds(points), { padding: FIT_PADDING, maxZoom: USER_ZOOM });
 }
 
-function showUser(position: GeolocationPosition): void {
+function showUser(position: Position): void {
   if (!map) return;
   const point: [number, number] = [position.coords.latitude, position.coords.longitude];
   userMarker?.remove();
@@ -166,15 +167,22 @@ function showUser(position: GeolocationPosition): void {
 }
 
 /** Center on the user, falling back to fitting the houses. */
-function locate(): void {
-  if (!("geolocation" in navigator)) {
+/**
+ * Center on the user, or fit the houses if location is unavailable or denied.
+ * The Capacitor plugin asks with the native iOS prompt; in a browser it falls
+ * back to navigator.geolocation.
+ */
+async function locate(): Promise<void> {
+  try {
+    showUser(
+      await Geolocation.getCurrentPosition({
+        timeout: GEOLOCATION_TIMEOUT_MS,
+        maximumAge: GEOLOCATION_MAX_AGE_MS,
+      }),
+    );
+  } catch {
     fitHouses();
-    return;
   }
-  navigator.geolocation.getCurrentPosition(showUser, fitHouses, {
-    timeout: GEOLOCATION_TIMEOUT_MS,
-    maximumAge: GEOLOCATION_MAX_AGE_MS,
-  });
 }
 
 function setInitialView(): void {
