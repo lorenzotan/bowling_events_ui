@@ -6,6 +6,7 @@ import {
   formatToday,
   toEventCardView,
   toEventDetailView,
+  webUrl,
 } from "@/utils/formatEvent";
 import { makeEvent } from "../fixtures/events";
 
@@ -146,6 +147,33 @@ describe("toEventDetailView", () => {
     expect(detail.directionsUrl).toBeNull();
     expect(detail.registrationUrl).toBeNull();
     expect(detail.description).toBe("");
+  });
+});
+
+describe("webUrl", () => {
+  test.each([
+    ["https://forms.example.com/join", "https://forms.example.com/join"],
+    ["http://example.com/a.jpg", "http://example.com/a.jpg"],
+    ["javascript:alert(1)", null],
+    [" JavaScript:alert(1)", null],
+    ["data:text/html,<script>alert(1)</script>", null],
+    ["not a url", null],
+    ["", null],
+    [null, null],
+  ])("accepts %j as %j", (value, expected) => {
+    expect(webUrl(value)).toBe(expected);
+  });
+
+  test("keeps unsafe links out of the details view", () => {
+    const detail = toEventDetailView(
+      makeEvent({
+        registration_url: "javascript:alert(1)",
+        image_url: "javascript:alert(1)",
+      }),
+    );
+
+    expect(detail.registrationUrl).toBeNull();
+    expect(detail.imageUrl).toBeNull();
   });
 });
 

@@ -164,6 +164,21 @@ function kindLabel(kind: EventKind, subcategory: string | null): string {
   return `${capitalize(sub)} ${kind}`;
 }
 
+const WEB_PROTOCOLS = new Set(["http:", "https:"]);
+
+/**
+ * The URL if it's a web link, else null. Links come from scraped sites
+ * and an open API, so a "javascript:" href must never reach the page.
+ */
+export function webUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return WEB_PROTOCOLS.has(new URL(value).protocol) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** An Apple Maps link: opens Maps on iOS, maps.apple.com elsewhere. */
 function directionsUrl(location: Location): string {
   const { name, address, city, state, zip } = location;
@@ -186,12 +201,12 @@ export function toEventDetailView(event: Event): EventDetailView {
     datesLabel: card.kind === "league" ? "Season" : "Dates",
     dates: formatDates(start, end),
     description: event.description?.trim() ?? "",
-    imageUrl: event.image_url,
+    imageUrl: webUrl(event.image_url),
     houseName: location?.name ?? "Location TBA",
     houseAddress: location
       ? `${location.address}, ${location.city}, ${location.state} ${location.zip}`
       : "",
-    registrationUrl: event.registration_url,
+    registrationUrl: webUrl(event.registration_url),
     directionsUrl: location ? directionsUrl(location) : null,
   };
 }
