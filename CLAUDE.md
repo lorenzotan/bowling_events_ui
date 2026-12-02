@@ -4,7 +4,7 @@ Vue 3 + Ionic Framework web/mobile client, consuming the [Bowling Events API](..
 
 ## Tooling
 
-- **Lint:** ESLint (`plugin:vue/vue3-essential`, `eslint:recommended`, `@vue/typescript/recommended`), configured in `bowling_ui/.eslintrc.cjs`. Run with `npm run lint` (from `bowling_ui/`).
+- **Lint:** ESLint 10 (Vue `flat/essential`, `@eslint/js` recommended, `@vue/eslint-config-typescript` recommended), configured in the flat config `bowling_ui/eslint.config.js`. Run with `npm run lint` (from `bowling_ui/`).
 - **Pre-commit:** `.pre-commit-config.yaml` runs ESLint on staged `.js`/`.ts`/`.vue` files under `bowling_ui/src/`. It bootstraps its own Node/ESLint — no local Node install required. Install once per clone with `uvx pre-commit install` (run from this `ui/` directory). Run manually with `uvx pre-commit run --all-files`. When upgrading ESLint or its plugins in `bowling_ui/package.json`, bump the matching versions in `.pre-commit-config.yaml`'s `additional_dependencies` and the `rev` in lockstep.
 - **Unit tests:** vitest — `npm run test:unit`.
 - **E2E tests:** Cypress — `npm run test:e2e`.
@@ -22,7 +22,7 @@ Vue 3 + Ionic Framework web/mobile client, consuming the [Bowling Events API](..
 
 Use [refactoring.guru's code smell catalog](https://refactoring.guru/refactoring/smells) as a review checklist when writing or refactoring components — the categories apply to Vue/TypeScript just as much as any OO or backend code:
 
-- **Bloaters** — long components doing too much (data-fetching + presentation + business logic all in one `.vue` file), props lists that keep growing, primitive obsession (passing five loose strings/numbers around instead of one typed object). `.eslintrc.cjs` doesn't currently enforce complexity/param-count limits; if this becomes a recurring issue, consider adding ESLint's `complexity`, `max-lines-per-function`, `max-params`, and `no-magic-numbers` rules.
+- **Bloaters** — long components doing too much (data-fetching + presentation + business logic all in one `.vue` file), props lists that keep growing, primitive obsession (passing five loose strings/numbers around instead of one typed object). `eslint.config.js` doesn't currently enforce complexity/param-count limits; if this becomes a recurring issue, consider adding ESLint's `complexity`, `max-lines-per-function`, `max-params`, and `no-magic-numbers` rules.
 - **Needless complexity / duplicate code** — repeated template markup or fetch/error-handling logic across views is a signal to extract a composable (`src/composables/`) or shared component rather than copy-pasting.
 - **Dispensables** — dead code (unused components, commented-out template blocks), and components that only pass props straight through without adding behavior.
 - **Couplers** — a component reaching into another component's internals, or chaining deep into a response object (`event.location.address.city`) in the template instead of shaping the data at the `apiClient.ts` boundary; watch for "middle man" components that just forward props/emits without doing anything.
