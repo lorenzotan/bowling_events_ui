@@ -166,7 +166,6 @@ function showUser(position: Position): void {
   map.setView(point, USER_ZOOM);
 }
 
-/** Center on the user, falling back to fitting the houses. */
 /**
  * Center on the user, or fit the houses if location is unavailable or denied.
  * The Capacitor plugin asks with the native iOS prompt; in a browser it falls
