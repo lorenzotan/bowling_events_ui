@@ -28,7 +28,12 @@ export interface Event {
   end_date: string | null;
   game_day: string | null;
   game_time: string | null;
+  /** The house's sign-up form; for a league site, not league-specific. */
   registration_url: string | null;
+  /** The source's finer type, e.g. "casual", "vegas", "senior". */
+  subcategory: string | null;
+  description: string | null;
+  image_url: string | null;
   location_id: number | null;
   location: Location | null;
 }

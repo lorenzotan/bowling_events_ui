@@ -13,7 +13,17 @@
   >
     <div class="sheet">
       <header class="sheet-head">
-        <div class="sheet-bar">
+        <div v-if="detail" class="sheet-bar">
+          <button
+            type="button"
+            class="sheet-back"
+            @click="closeEvent"
+          >
+            ‹ Back
+          </button>
+          <p class="sheet-count">Event details</p>
+        </div>
+        <div v-else class="sheet-bar">
           <button
             v-if="house"
             type="button"
@@ -38,19 +48,32 @@
             </button>
           </template>
         </div>
-        <div v-if="house" class="sheet-house">
+        <div v-if="house && !detail" class="sheet-house">
           <h2 class="sheet-house-name">{{ house.location.name }}</h2>
           <p class="sheet-house-address">{{ address }}</p>
         </div>
       </header>
 
-      <ion-content class="sheet-body">
-        <p v-if="status === 'ready' && cards.length === 0" class="sheet-message">
+      <ion-content ref="content" class="sheet-body">
+        <div v-if="detail" class="sheet-details">
+          <EventDetails :detail="detail" />
+        </div>
+        <p
+          v-else-if="status === 'ready' && cards.length === 0"
+          class="sheet-message"
+        >
           {{ emptyMessage }}
         </p>
         <ul v-else-if="status === 'ready'" class="sheet-list">
           <li v-for="card in cards" :key="card.id">
-            <EventCard :card="card" />
+            <EventCard
+              :card="card"
+              role="button"
+              tabindex="0"
+              :aria-label="`${card.name}: see details`"
+              @click="openEvent(card.id)"
+              @keydown.enter.space.prevent="openEvent(card.id)"
+            />
           </li>
         </ul>
       </ion-content>
@@ -59,12 +82,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { IonContent, IonModal } from "@ionic/vue";
 import EventCard from "@/components/EventCard.vue";
+import EventDetails from "@/components/EventDetails.vue";
 import type { LoadStatus } from "@/composables/useEventMap";
 import type { House } from "@/utils/eventMap";
-import type { EventCardView } from "@/utils/formatEvent";
+import type { EventCardView, EventDetailView } from "@/utils/formatEvent";
 
 const props = defineProps<{
   cards: EventCardView[];
@@ -72,10 +96,14 @@ const props = defineProps<{
   status: LoadStatus;
   /** Whether the type or date filter is hiding some events. */
   isFiltered: boolean;
+  /** The selected event's details, shown in place of the list. */
+  detail: EventDetailView | null;
 }>();
 
 const emit = defineEmits<{
   "clear-selection": [];
+  "select-event": [id: number];
+  "close-event": [];
   retry: [];
 }>();
 
@@ -86,6 +114,7 @@ const FULL = 0.86;
 const BREAKPOINTS = [PEEK, HALF, FULL];
 
 const modal = ref<InstanceType<typeof IonModal> | null>(null);
+const content = ref<InstanceType<typeof IonContent> | null>(null);
 const breakpoint = ref(PEEK);
 
 const address = computed(() => {
@@ -109,6 +138,31 @@ function onBreakpointChange(event: CustomEvent<{ breakpoint: number }>): void {
 async function reveal(): Promise<void> {
   if (breakpoint.value > PEEK) return;
   await modal.value?.$el?.setCurrentBreakpoint?.(HALF);
+}
+
+/** Where the list was scrolled to, restored when the details close. */
+let listScrollTop = 0;
+
+async function scrollElement(): Promise<HTMLElement | undefined> {
+  return content.value?.$el?.getScrollElement?.();
+}
+
+/** Show an event's details at full height, scrolled to the top. */
+async function openEvent(id: number): Promise<void> {
+  listScrollTop = (await scrollElement())?.scrollTop ?? 0;
+  emit("select-event", id);
+  await nextTick();
+  await content.value?.$el?.scrollToTop?.(0);
+  if (breakpoint.value < FULL) {
+    await modal.value?.$el?.setCurrentBreakpoint?.(FULL);
+  }
+}
+
+/** Back to the list, where it was scrolled to. */
+async function closeEvent(): Promise<void> {
+  emit("close-event");
+  await nextTick();
+  await content.value?.$el?.scrollToPoint?.(0, listScrollTop);
 }
 
 defineExpose({ reveal });
@@ -203,12 +257,18 @@ defineExpose({ reveal });
   --background: var(--bw-bg);
 }
 
+/* The sheet's top stops 14vh below the screen's (FULL = 0.86), so the
+   bottom 14vh of its content is off screen; pad past it. */
+.sheet-list,
+.sheet-details {
+  padding: 16px 16px calc(14vh + 32px);
+}
+
 .sheet-list {
   display: flex;
   flex-direction: column;
   gap: 14px;
   margin: 0;
-  padding: 16px 16px 32px;
   list-style: none;
 }
 

@@ -1,4 +1,4 @@
-import type { Event } from "@/services/apiClient";
+import type { Event, Location } from "@/services/apiClient";
 import type { DateRange } from "@/utils/eventMap";
 
 const MONTHS = [
@@ -118,6 +118,81 @@ export function toEventCardView(event: Event): EventCardView {
     when: joinWhen(days, time),
     place: location ? `${location.name}, ${location.city}` : "Location TBA",
     start_date: event.start_date,
+  };
+}
+
+/** Display-ready values for one event's details view. */
+export interface EventDetailView {
+  id: number;
+  kind: EventKind;
+  name: string;
+  /** "Vegas league", or just "League" without a subcategory. */
+  label: string;
+  when: string;
+  /** "Season" for a league, "Dates" for a tournament. */
+  datesLabel: string;
+  dates: string;
+  description: string;
+  imageUrl: string | null;
+  houseName: string;
+  houseAddress: string;
+  registrationUrl: string | null;
+  directionsUrl: string | null;
+}
+
+/** "Oct 6, 2026" */
+function longDate(date: Date): string {
+  return `${shortDate(date)}, ${date.getFullYear()}`;
+}
+
+/** "Oct 6, 2026 to Mar 30, 2027", "Starts Oct 6, 2026", or "". */
+function formatDates(start: Date | null, end: Date | null): string {
+  if (start && end && spanInDays(start, end) > 1) {
+    return `${longDate(start)} to ${longDate(end)}`;
+  }
+  if (start) return end ? longDate(start) : `Starts ${longDate(start)}`;
+  return end ? `Until ${longDate(end)}` : "";
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function kindLabel(kind: EventKind, subcategory: string | null): string {
+  const sub = subcategory?.trim().toLowerCase();
+  if (!sub || sub === kind) return capitalize(kind);
+  return `${capitalize(sub)} ${kind}`;
+}
+
+/** An Apple Maps link: opens Maps on iOS, maps.apple.com elsewhere. */
+function directionsUrl(location: Location): string {
+  const { name, address, city, state, zip } = location;
+  const destination = `${name}, ${address}, ${city}, ${state} ${zip}`;
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`;
+}
+
+export function toEventDetailView(event: Event): EventDetailView {
+  const card = toEventCardView(event);
+  const start = event.start_date ? parseIsoDate(event.start_date) : null;
+  const end = event.end_date ? parseIsoDate(event.end_date) : null;
+  const location = event.location;
+
+  return {
+    id: event.id,
+    kind: card.kind,
+    name: event.name,
+    label: kindLabel(card.kind, event.subcategory),
+    when: card.when,
+    datesLabel: card.kind === "league" ? "Season" : "Dates",
+    dates: formatDates(start, end),
+    description: event.description?.trim() ?? "",
+    imageUrl: event.image_url,
+    houseName: location?.name ?? "Location TBA",
+    houseAddress: location
+      ? `${location.address}, ${location.city}, ${location.state} ${location.zip}`
+      : "",
+    registrationUrl: event.registration_url,
+    directionsUrl: location ? directionsUrl(location) : null,
   };
 }
 

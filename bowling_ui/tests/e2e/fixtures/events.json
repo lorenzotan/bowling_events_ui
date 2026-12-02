@@ -7,7 +7,7 @@
     "end_date": "2027-03-30",
     "game_day": "Tuesday",
     "game_time": "18:30:00",
-    "registration_url": null,
+    "registration_url": "https://forms.example.com/join",
     "location_id": 1,
     "location": {
       "id": 1,
@@ -18,7 +18,10 @@
       "zip": "90712",
       "latitude": 33.8303,
       "longitude": -118.1386
-    }
+    },
+    "subcategory": "casual",
+    "description": "A friendly mixed league for every skill level.",
+    "image_url": null
   },
   {
     "id": 2,
@@ -39,6 +42,9 @@
       "zip": "92832",
       "latitude": 33.8572,
       "longitude": -117.9234
-    }
+    },
+    "subcategory": null,
+    "description": null,
+    "image_url": null
   }
 ]

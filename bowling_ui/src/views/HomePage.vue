@@ -21,7 +21,10 @@
       :house="selectedHouse"
       :status="status"
       :is-filtered="isFiltered"
+      :detail="eventDetail"
       @clear-selection="selectHouse(null)"
+      @select-event="selectEvent"
+      @close-event="selectEvent(null)"
       @retry="load"
     />
   </ion-page>
@@ -48,6 +51,8 @@ const {
   selectedHouse,
   selectHouse,
   cards,
+  eventDetail,
+  selectEvent,
   setBounds,
 } = useEventMap();
 

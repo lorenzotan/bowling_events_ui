@@ -5,6 +5,7 @@ import {
   formatTime,
   formatToday,
   toEventCardView,
+  toEventDetailView,
 } from "@/utils/formatEvent";
 import { makeEvent } from "../fixtures/events";
 
@@ -83,6 +84,68 @@ describe("toEventCardView", () => {
     expect(card.badge).toEqual({ weekday: "", day: "TBA", month: "" });
     expect(card.when).toBe("");
     expect(card.place).toBe("Location TBA");
+  });
+});
+
+describe("toEventDetailView", () => {
+  test("describes a league with its season, house and links", () => {
+    const detail = toEventDetailView(
+      makeEvent({
+        subcategory: "vegas",
+        description: " Ends with a trip to Las Vegas. ",
+        image_url: "https://example.com/league.jpg",
+        registration_url: "https://forms.example.com/join",
+      }),
+    );
+
+    expect(detail).toEqual({
+      id: 1,
+      kind: "league",
+      name: "Fall Classic Mixed League",
+      label: "Vegas league",
+      when: "Tuesdays at 6:30 PM",
+      datesLabel: "Season",
+      dates: "Oct 6, 2026 to Mar 30, 2027",
+      description: "Ends with a trip to Las Vegas.",
+      imageUrl: "https://example.com/league.jpg",
+      houseName: "Cal Bowl",
+      houseAddress: "2500 E Carson St, Lakewood, CA 90712",
+      registrationUrl: "https://forms.example.com/join",
+      directionsUrl:
+        "https://maps.apple.com/?daddr=Cal%20Bowl%2C%202500%20E%20Carson%20St%2C%20Lakewood%2C%20CA%2090712",
+    });
+  });
+
+  test.each([
+    [null, "League"],
+    ["league", "League"],
+    ["Senior", "Senior league"],
+  ])("labels subcategory %s as %s", (subcategory, label) => {
+    expect(toEventDetailView(makeEvent({ subcategory })).label).toBe(label);
+  });
+
+  test.each([
+    ["2026-10-10", "2026-10-10", "Oct 10, 2026"],
+    ["2026-10-10", null, "Starts Oct 10, 2026"],
+    [null, "2026-10-11", "Until Oct 11, 2026"],
+    [null, null, ""],
+  ])("shows dates from %s to %s as %j", (start, end, dates) => {
+    const detail = toEventDetailView(
+      tournament({ start_date: start, end_date: end }),
+    );
+
+    expect(detail.datesLabel).toBe("Dates");
+    expect(detail.dates).toBe(dates);
+  });
+
+  test("falls back when the location and links are missing", () => {
+    const detail = toEventDetailView(makeEvent({ location: null }));
+
+    expect(detail.houseName).toBe("Location TBA");
+    expect(detail.houseAddress).toBe("");
+    expect(detail.directionsUrl).toBeNull();
+    expect(detail.registrationUrl).toBeNull();
+    expect(detail.description).toBe("");
   });
 });
 
